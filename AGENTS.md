@@ -9,6 +9,13 @@ Three rules guide every change:
   something has to change, give operators an upgrade step (see Releases).
 - **Docs ship with the change.** A feature isn't done until its docs are.
 
+## This fork
+
+This is `B00M3000/headplane`, a fork of `tale/headplane`. A connectors dashboard and
+support for Headscale 0.30 are planned in `.agents/plans/connectors.md`. Read it before
+starting or continuing that work: it links to the shared roadmap, which holds the
+decisions, the status of each step and what to do next.
+
 ## Layout
 
 - `app/`: the React Router 7 app (framework mode, Vite). Server code lives in
