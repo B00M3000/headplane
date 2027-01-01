@@ -10,7 +10,11 @@ import type { Machine } from "~/types";
 import log from "~/utils/log";
 
 import { type HeadplaneUser, authSessions, users } from "../db/schema";
-import { isDataUnauthorizedError, isHeadscaleUnavailable } from "../headscale/api/error-client";
+import {
+  isDataUnauthorizedError,
+  isHeadscaleUnavailable,
+  UNCHECKED_KEY_MESSAGE,
+} from "../headscale/api/error-client";
 import type { JwtAuthService } from "./jwt-auth";
 import { Capabilities, type Role, Roles, capsForRole } from "./roles";
 
@@ -122,6 +126,19 @@ export interface AuthService {
   pruneExpiredSessions(): Promise<void>;
   start(): void;
   stop(): void;
+}
+
+// The session is missing, over or unusable, so signing in again is the way on.
+export class SessionError extends Error {}
+
+// What `require` throws for a change made with a key it couldn't check.
+export function isUncheckedKeyRefusal(error: unknown): boolean {
+  return (
+    error != null &&
+    typeof error === "object" &&
+    "data" in error &&
+    error.data === UNCHECKED_KEY_MESSAGE
+  );
 }
 
 export function isUserPrincipal(principal: Principal): principal is UserPrincipal {
@@ -287,19 +304,19 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
   async function decodeCookie(request: Request): Promise<CookiePayload> {
     const cookieHeader = request.headers.get("cookie");
     if (!cookieHeader) {
-      throw new Error("No session cookie found");
+      throw new SessionError("No session cookie found");
     }
 
     const cookie = createCookie(opts.cookie.name, opts.cookie);
 
     const raw = (await cookie.parse(cookieHeader)) as string | null;
     if (!raw) {
-      throw new Error("Session cookie is empty");
+      throw new SessionError("Session cookie is empty");
     }
 
     const dotIndex = raw.lastIndexOf(".");
     if (dotIndex === -1) {
-      throw new Error("Malformed session cookie");
+      throw new SessionError("Malformed session cookie");
     }
 
     const signed = raw.slice(0, dotIndex);
@@ -307,7 +324,7 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
     const expected = createHmac("sha256", opts.secret).update(signed).digest("base64url");
 
     if (hmac !== expected) {
-      throw new Error("Invalid session cookie signature");
+      throw new SessionError("Invalid session cookie signature");
     }
 
     return JSON.parse(Buffer.from(signed, "base64url").toString("utf-8")) as CookiePayload;
@@ -374,7 +391,7 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
     const [user] = await opts.db.select().from(users).where(eq(users.id, options.userId)).limit(1);
 
     if (!user) {
-      throw new Error("User record not found");
+      throw new SessionError("User record not found");
     }
 
     const role = (user.role in Roles ? user.role : "member") as Role;
@@ -458,7 +475,7 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
       }
 
       log.error("auth", "Rejected JWT assertion [%s]: %s", result.error.code, result.error.message);
-      throw new Error(`JWT authentication failed: ${result.error.message}`);
+      throw new SessionError(`JWT authentication failed: ${result.error.message}`);
     }
 
     const identity = result.value;
@@ -500,17 +517,17 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
       .limit(1);
 
     if (!session) {
-      throw new Error("Session not found");
+      throw new SessionError("Session not found");
     }
 
     if (session.expires_at < new Date()) {
       await opts.db.delete(authSessions).where(eq(authSessions.id, session.id));
-      throw new Error("Session expired");
+      throw new SessionError("Session expired");
     }
 
     if (session.kind === "api_key") {
       if (!payload.api_key) {
-        throw new Error("API key session missing credential");
+        throw new SessionError("API key session missing credential");
       }
 
       return {
@@ -522,7 +539,7 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
     }
 
     if (!session.user_id) {
-      throw new Error("OIDC session missing user_id");
+      throw new SessionError("OIDC session missing user_id");
     }
 
     return resolveUserPrincipal({
@@ -541,7 +558,16 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
   // A session can outlive its key, and not every route asks Headscale anything,
   // so the key is checked before the session counts as signed in.
   async function resolve(request: Request): Promise<Principal> {
-    const principal = await identify(request);
+    let principal: Principal;
+    try {
+      principal = await identify(request);
+    } catch (error) {
+      // Loaders don't all rerun on in-app navigation, so each one has to send
+      // an ended session to sign-in itself.
+      if (error instanceof SessionError) throw redirect("/login");
+      throw error;
+    }
+
     if (principal.kind !== "api_key") {
       return principal;
     }
@@ -550,8 +576,7 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
       await opts.verifyApiKey(principal.apiKey);
     } catch (error) {
       if (isDataUnauthorizedError(error)) {
-        // A link prefetch on hover mustn't sign out, or the click that follows
-        // finds no session and fails instead of going to sign-in.
+        // Hovering a link prefetches its data, which mustn't sign anyone out.
         if (request.headers.get("sec-purpose")?.startsWith("prefetch")) {
           throw redirect("/login");
         }
@@ -562,8 +587,14 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
         });
       }
 
-      // With Headscale down, pages still load and say the data may be stale.
       if (!isHeadscaleUnavailable(error)) throw error;
+
+      // With Headscale down, pages still load and say the data may be stale.
+      // Nothing can be changed: some changes are written to Headscale's files
+      // without asking it, so this is the only check they get.
+      if (request.method !== "GET" && request.method !== "HEAD") {
+        throw data(UNCHECKED_KEY_MESSAGE, { status: 503 });
+      }
     }
 
     return principal;

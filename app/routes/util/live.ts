@@ -1,7 +1,4 @@
-import { data } from "react-router";
-
 import { headscaleLiveStoreContext, requestApiContext } from "~/server/context";
-import { isDataWithApiError } from "~/server/headscale/api/error-client";
 import { nodesResource, usersResource } from "~/server/headscale/live-store";
 import log from "~/utils/log";
 
@@ -15,11 +12,12 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   try {
     ({ api } = await getRequestApi(request));
   } catch (error) {
-    // A refused key signs the user out, or says why it couldn't be checked.
-    if (error instanceof Response || isDataWithApiError(error)) throw error;
-
-    // A missing or expired session isn't a server error
-    throw data("Unauthorized", { status: 401 });
+    // Nobody sees this stream, so following its redirect mustn't start single
+    // sign-on, which would disrupt a sign-in underway in another tab.
+    if (error instanceof Response && error.headers.get("Location") === "/login") {
+      error.headers.set("Location", "/login?s=logout");
+    }
+    throw error;
   }
 
   // Start polling before streaming. Failures are fine: the stream has to stay

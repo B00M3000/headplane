@@ -74,6 +74,10 @@ export function isDataWithApiError(error: unknown): error is { data: HeadscaleAP
   return error != null && typeof error === "object" && "data" in error && isApiError(error.data);
 }
 
+/** Headplane's refusal of a change made with a key it couldn't check. */
+export const UNCHECKED_KEY_MESSAGE =
+  "Can't reach Headscale, so nothing was changed. Try again once it's back.";
+
 /** True when Headscale couldn't answer, as opposed to refusing the request. */
 export function isHeadscaleUnavailable(error: unknown): boolean {
   if (error == null || typeof error !== "object" || !("data" in error)) return false;
