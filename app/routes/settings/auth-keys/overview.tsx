@@ -20,6 +20,7 @@ import { Capabilities } from "~/server/web/roles";
 import type { PreAuthKey } from "~/types";
 import type { User } from "~/types/User";
 import log from "~/utils/log";
+import { isNoExpiry } from "~/utils/node-info";
 import { toastClientAction } from "~/utils/toast";
 import { getUserDisplayName } from "~/utils/user";
 
@@ -118,7 +119,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     user,
     preAuthKeys: preAuthKeys.map((key) => ({
       ...key,
-      expired: new Date(key.expiration).getTime() <= now,
+      expired: !isNoExpiry(key.expiration) && new Date(key.expiration!).getTime() <= now,
     })),
   }));
 

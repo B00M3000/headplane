@@ -14,6 +14,7 @@ import {
   headscaleLiveStoreContext,
   requestApiContext,
 } from "~/server/context";
+import { lookupHostInfo } from "~/server/headscale/host-info";
 import { nodesResource } from "~/server/headscale/live-store";
 import { Capabilities } from "~/server/web/roles";
 import { getTSVersion } from "~/utils/host-info";
@@ -51,7 +52,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const others = nodes.filter((node) => node.nodeKey !== selfKey);
 
   const [selfInfo, updatedAt] = await Promise.all([
-    agents.value.lookup(selfKey ? [selfKey] : []),
+    lookupHostInfo(selfKey ? [selfKey] : [], agents.value, headscaleLiveStore, api),
     agents.value.lastUpdated(others.map((node) => node.nodeKey)),
   ]);
 

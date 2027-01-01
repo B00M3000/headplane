@@ -10,7 +10,7 @@ import {
 } from "~/server/context";
 import { headscaleErrorMessage } from "~/server/headscale/api/error-client";
 import { logOidcError } from "~/server/oidc/provider";
-import { hasRestrictions, signInRefusal } from "~/server/oidc/restrictions";
+import { hasRestrictions, signInRefusal, requiresVerifiedEmail } from "~/server/oidc/restrictions";
 import { findHeadscaleUserBySubject } from "~/server/web/headscale-identity";
 import { Roles } from "~/server/web/roles";
 import log from "~/utils/log";
@@ -62,8 +62,7 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
   const oidcConfig = context.get(headscaleConfigContext).getOIDCConfig();
   const restrictions = oidcConfig && {
     ...oidcConfig,
-    requireVerifiedEmail:
-      headscale.capabilities.signInCanRequireVerifiedEmail && oidcConfig.emailVerifiedRequired,
+    requireVerifiedEmail: requiresVerifiedEmail(oidcConfig, headscale),
   };
   const isRestricted = restrictions !== undefined && hasRestrictions(restrictions);
 

@@ -1,6 +1,8 @@
-import type { Machine } from "~/types";
+import type { HostInfo, Machine } from "~/types";
+import log from "~/utils/log";
 
 import type { Capabilities } from "../capabilities";
+import { headscaleErrorMessage } from "../error-client";
 import type { Transport } from "../transport";
 
 interface RawMachine extends Omit<Machine, "tags"> {
@@ -9,6 +11,42 @@ interface RawMachine extends Omit<Machine, "tags"> {
   validTags?: string[];
   invalidTags?: string[];
 }
+
+interface V0Node {
+  nodeKey: string;
+  clientVersion?: string;
+  os?: string;
+}
+
+interface V2Device {
+  nodeKey: string;
+  clientConnectivity?: {
+    mappingVariesByDestIP?: boolean;
+    clientSupports?: Partial<
+      Record<"hairPinning" | "ipv6" | "pcp" | "pmp" | "udp" | "upnp", boolean | null>
+    >;
+  };
+}
+
+// v2 reports `false` for a value the machine never sent, so only `true` says
+// anything. The rest stays unset, which shows as unknown.
+function netInfoFromDevice({ clientConnectivity }: V2Device): HostInfo["NetInfo"] {
+  const supports = clientConnectivity?.clientSupports;
+  const reported = Object.entries({
+    MappingVariesByDestIP: clientConnectivity?.mappingVariesByDestIP,
+    HairPinning: supports?.hairPinning,
+    WorkingIPv6: supports?.ipv6,
+    WorkingUDP: supports?.udp,
+    UPnP: supports?.upnp,
+    PCP: supports?.pcp,
+    PMP: supports?.pmp,
+  }).filter(([, value]) => value === true);
+
+  return reported.length > 0 ? Object.fromEntries(reported) : undefined;
+}
+
+// The largest page v0 serves; it defaults to 25.
+const V0_PAGE_SIZE = 1000;
 
 // When enabling expiry we set it to 180 days, following Tailscale.
 export const KEY_EXPIRY_DAYS = 180;
@@ -28,7 +66,15 @@ export interface NodeApi {
    * `capabilities.nodeOwnerIsImmutable` is false (Headscale < 0.28).
    */
   reassignUser?: (id: string, user: string) => Promise<void>;
+  /**
+   * Host details that peers, and so the agent, no longer receive, by node key.
+   * Only present when `capabilities.hasHostDetailsApi` (Headscale 0.30+).
+   */
+  hostDetails?: () => Promise<Record<string, HostInfo>>;
 }
+
+// This is polled, so a failing /api/v2 is reported once until it works again.
+let hasWarnedAboutV2 = false;
 
 export function makeNodeApi(
   transport: Transport,
@@ -124,6 +170,69 @@ export function makeNodeApi(
       });
     },
   };
+
+  if (capabilities.hasHostDetailsApi) {
+    async function listV0() {
+      const nodes: V0Node[] = [];
+      let pageToken: string | undefined;
+      do {
+        const page = await transport.request<{ nodes: V0Node[]; nextPageToken?: string }>({
+          method: "GET",
+          path: "headscale/v0/nodes",
+          apiKey,
+          query: { pageSize: V0_PAGE_SIZE, pageToken },
+        });
+        nodes.push(...page.nodes);
+        pageToken = page.nextPageToken || undefined;
+      } while (pageToken);
+      return nodes;
+    }
+
+    api.hostDetails = async () => {
+      const [nodes, { devices }] = await Promise.all([
+        listV0(),
+        // Only NAT details come from v2, so version and OS don't depend on it.
+        transport
+          .request<{ devices: V2Device[] }>({
+            method: "GET",
+            path: "v2/tailnet/-/devices",
+            apiKey,
+            query: { fields: "all" },
+          })
+          .then((reply) => {
+            hasWarnedAboutV2 = false;
+            return reply;
+          })
+          .catch((error) => {
+            if (!hasWarnedAboutV2) {
+              hasWarnedAboutV2 = true;
+              log.warn(
+                "api",
+                "Couldn't read NAT details from Headscale's /api/v2: %s",
+                headscaleErrorMessage(error) ?? String(error),
+              );
+            }
+
+            return { devices: [] as V2Device[] };
+          }),
+      ]);
+
+      // `lastSeen` is left out on purpose: both APIs report "now" for a
+      // connected machine, which would make every poll look like a change.
+      const netInfo = new Map(devices.map((d) => [d.nodeKey, netInfoFromDevice(d)]));
+      // A machine that never connected has empty values, which are left out.
+      return Object.fromEntries(
+        nodes.flatMap((node) => {
+          const details: HostInfo = {
+            IPNVersion: node.clientVersion || undefined,
+            OS: node.os || undefined,
+            NetInfo: netInfo.get(node.nodeKey),
+          };
+          return Object.values(details).some(Boolean) ? [[node.nodeKey, details]] : [];
+        }),
+      );
+    };
+  }
 
   if (!capabilities.nodeOwnerIsImmutable) {
     api.reassignUser = async (id, user) => {

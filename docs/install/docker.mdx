@@ -45,8 +45,10 @@ set up, sign in with a Headscale API key, created inside the Headscale
 container:
 
 ```bash
-docker exec headscale headscale apikeys create --expiration 90d
+docker exec headscale headscale api keys create --expiry 90d
 ```
+
+Before Headscale 0.30, use `apikeys create --expiration 90d` instead.
 
 See [API keys](/configuration/api-keys) for how keys and sessions work.
 

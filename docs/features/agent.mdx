@@ -22,6 +22,13 @@ by default. [Browser SSH](/features/ssh) needs it too.
   caption="Settings → Agent shows whether the agent is connected"
 />
 
+From Headscale 0.30, machines no longer tell each other their Tailscale version,
+OS version or network details. Headplane reads the Tailscale version and NAT
+details from Headscale's `/api/headscale/v0` and `/api/v2` instead. The OS shows
+without its version, and a NAT detail shows as **Yes** or **Unknown**, since the
+API can't say "no". If `headscale.url` goes through a proxy, forward those paths
+along with `/api/v1`.
+
 ## Turning it on
 
 The agent needs Headscale {versions.headscale.agent} or newer, and
@@ -65,7 +72,8 @@ side:
 ```
 
 Headscale rejects a rule that names a tag missing from `tagOwners`, so both
-parts are needed. With a custom `host_name`, the tag follows it, as
+parts are needed. From Headscale 0.30, a saved policy also has to declare
+`tag:headplane-agent` under `tagOwners` before a new agent can register at all. With a custom `host_name`, the tag follows it, as
 `tag:<host_name>`.
 
 ## State

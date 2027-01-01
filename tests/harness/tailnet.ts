@@ -5,7 +5,7 @@ import tc from "testcontainers";
 import { createHeadscale } from "~/server/headscale/api";
 
 import { createTestApp, type TestAppOptions } from "../support/app";
-import { startHeadscale } from "./headscale";
+import { startHeadscale, usesRenamedKeys } from "./headscale";
 import { type NodeOptions, startNode, startPendingNode } from "./node";
 import { type HeadscaleVersion, LATEST_HEADSCALE } from "./versions";
 
@@ -67,9 +67,13 @@ export async function createTailnet(options: TailnetOptions = {}) {
   }
 
   async function setExpiry(nodeId: string, days: number) {
-    const args = ["headscale", "nodes", "expire", "-i", nodeId];
-    if (days > 0) {
-      args.push("--expiry", new Date(Date.now() + days * 86_400_000).toISOString());
+    const at = days > 0 ? new Date(Date.now() + days * 86_400_000).toISOString() : undefined;
+    // 0.30 takes the ID as an argument, and sets a later expiry with `set`.
+    const args = usesRenamedKeys(version)
+      ? ["headscale", "nodes", ...(at ? ["set", nodeId] : ["expire", nodeId])]
+      : ["headscale", "nodes", "expire", "-i", nodeId];
+    if (at) {
+      args.push("--expiry", at);
     }
 
     const result = await server.container.exec(args);

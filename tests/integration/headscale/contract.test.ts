@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 import type { HeadscaleClient } from "~/server/headscale/api";
 import { headscaleErrorMessage } from "~/server/headscale/api/error-client";
 import type { Machine, User } from "~/types";
+import { isNoExpiry } from "~/utils/node-info";
 
 import { createTailnet, type Tailnet } from "../../harness/tailnet";
 import { type HeadscaleVersion, testedVersions } from "../../harness/versions";
@@ -42,6 +43,7 @@ for (const version of testedVersions()) {
   const hasStableKeyIds = gte(version, "0.28.0");
   const canDisableExpiry = gte(version, "0.29.0");
   const acceptsGrants = gte(version, "0.29.0");
+  const isZeroThirty = gte(version, "0.30.0");
 
   // Tests use unique names so they can share one tailnet and run at once.
   describe.concurrent(`Headscale ${version} contract`, () => {
@@ -69,6 +71,9 @@ for (const version of testedVersions()) {
         keyExpiryCanBeDisabled: canDisableExpiry,
         policySupportsGrants: acceptsGrants,
         signInCanRequireVerifiedEmail: hasStableKeyIds,
+        oidcUsesAllowedEmails: isZeroThirty,
+        hasHostDetailsApi: isZeroThirty,
+        cliUsesApiKeysGroup: isZeroThirty,
       });
     });
 
@@ -110,8 +115,10 @@ for (const version of testedVersions()) {
         const first = await api.users.create({ name: unique("taken") });
         const second = await api.users.create({ name: unique("free") });
 
-        expect(await rejection(api.users.create({ name: first.name }))).toContain("UNIQUE");
-        expect(await rejection(api.users.rename(second.id, first.name))).toContain("UNIQUE");
+        // 0.30 words its errors differently, often naming the operation first.
+        const taken = /UNIQUE|already exists|duplicated key/i;
+        expect(await rejection(api.users.create({ name: first.name }))).toMatch(taken);
+        expect(await rejection(api.users.rename(second.id, first.name))).toMatch(taken);
       });
 
       test("rename changes the name", async () => {
@@ -123,8 +130,8 @@ for (const version of testedVersions()) {
       });
 
       test("missing users are reported", async () => {
-        expect(await rejection(api.users.rename("999999", "x"))).toBe("User not found");
-        expect(await rejection(api.users.delete("999999"))).toBe("User not found");
+        expect(await rejection(api.users.rename("999999", "x"))).toMatch(/user not found$/i);
+        expect(await rejection(api.users.delete("999999"))).toMatch(/user not found$/i);
       });
     });
 
@@ -147,7 +154,7 @@ for (const version of testedVersions()) {
           used: false,
           aclTags: ["tag:ci"],
         });
-        expect(new Date(key.expiration).getTime()).toBeCloseTo(expiration.getTime(), -3);
+        expect(new Date(key.expiration!).getTime()).toBeCloseTo(expiration.getTime(), -3);
 
         await api.preAuthKeys.create({
           user: (await api.users.create({ name: unique("otherkeys") })).id,
@@ -180,7 +187,7 @@ for (const version of testedVersions()) {
         }
       });
 
-      test("a key without an expiration gets the zero time", async () => {
+      test("a key without an expiration never expires", async () => {
         const user = await api.users.create({ name: unique("forever") });
         const key = await api.preAuthKeys.create({
           user: user.id,
@@ -190,7 +197,7 @@ for (const version of testedVersions()) {
           aclTags: null,
         });
 
-        expect(key.expiration).toBe("0001-01-01T00:00:00Z");
+        expect(isNoExpiry(key.expiration)).toBe(true);
       });
 
       test("tags must start with tag:", async () => {
@@ -205,7 +212,7 @@ for (const version of testedVersions()) {
           }),
         );
 
-        expect(message).toBe("Tag must start with the string 'tag:'");
+        expect(message).toMatch(/tag must start with the string 'tag:'$/i);
       });
 
       test("an expired key reports an expiration in the past", async () => {
@@ -220,7 +227,7 @@ for (const version of testedVersions()) {
 
         await api.preAuthKeys.expire(key);
         const listed = (await api.preAuthKeys.listForUser(user.id)).find((k) => k.id === key.id)!;
-        expect(new Date(listed.expiration).getTime()).toBeLessThanOrEqual(Date.now());
+        expect(new Date(listed.expiration!).getTime()).toBeLessThanOrEqual(Date.now());
       });
 
       test.runIf(hasStableKeyIds)("tag-only keys have no user and show up in listAll", async () => {
@@ -306,7 +313,22 @@ for (const version of testedVersions()) {
         ]);
       });
 
+      test.runIf(isZeroThirty)("host details the agent can't see come from the API", async () => {
+        const name = unique("details");
+        const { id } = await tailnet.node({ name, user: (await tailnet.user(unique("d"))).name });
+        const { nodeKey } = await api.nodes.get(id);
+
+        await vi.waitFor(async () => {
+          const details = (await api.nodes.hostDetails!())[nodeKey];
+          expect(details).toMatchObject({ OS: "linux", NetInfo: { WorkingUDP: true } });
+          expect(details.IPNVersion).toMatch(/^\d+\.\d+\.\d+/);
+        });
+      });
+
       test("a node joined with a tagged key is owned by its tags", async () => {
+        await api.policy.set(
+          JSON.stringify({ tagOwners: { "tag:web": [], "tag:db": [] }, acls: [] }),
+        );
         const user = await api.users.create({ name: unique("tagger") });
         const { id } = await tailnet.node({
           name: unique("db"),
@@ -331,17 +353,23 @@ for (const version of testedVersions()) {
         await api.nodes.rename(id, givenName);
         expect(await api.nodes.get(id)).toMatchObject({ name, givenName });
 
-        expect(await rejection(api.nodes.rename(other.id, givenName))).toMatch(/is not unique/);
-        expect(await rejection(api.nodes.rename(other.id, "Bad_Name!"))).toContain("Bad_Name!");
+        expect(await rejection(api.nodes.rename(other.id, givenName))).toMatch(
+          /is not unique|is already taken/,
+        );
+        expect(await rejection(api.nodes.rename(other.id, "Bad_Name!"))).toMatch(/Bad_Name!/i);
       });
 
       test("tags are validated and replace the node's tags", async () => {
-        await api.policy.set(JSON.stringify({ tagOwners: { "tag:web": [] }, acls: [] }));
+        // Tests share this policy, and 0.30 refuses a key whose tag it doesn't
+        // declare, so `tag:db` is here for the tagged-key test too.
+        await api.policy.set(
+          JSON.stringify({ tagOwners: { "tag:web": [], "tag:db": [] }, acls: [] }),
+        );
         const user = await api.users.create({ name: unique("tags") });
         const { id } = await tailnet.node({ name: unique("tagme"), user: user.name });
 
-        expect(await rejection(api.nodes.setTags(id, ["web"]))).toBe(
-          "Tag must start with the string 'tag:'",
+        expect(await rejection(api.nodes.setTags(id, ["web"]))).toMatch(
+          /tag must start with the string 'tag:'$/i,
         );
 
         await api.nodes.setTags(id, ["tag:web"]);
@@ -351,8 +379,8 @@ for (const version of testedVersions()) {
         expectTaggedOwner(version, listed, node, user);
 
         if (hasStableKeyIds) {
-          expect(await rejection(api.nodes.setTags(id, ["tag:undeclared"]))).toBe(
-            "Requested tags [tag:undeclared] are invalid or not permitted",
+          expect(await rejection(api.nodes.setTags(id, ["tag:undeclared"]))).toMatch(
+            /requested tags \[tag:undeclared\] are invalid or not permitted$/i,
           );
         } else {
           await api.nodes.setTags(id, ["tag:undeclared"]);
@@ -433,10 +461,10 @@ for (const version of testedVersions()) {
         const user = await api.users.create({ name: unique("badreg") });
         const message = await rejection(api.nodes.register(user.name, "nope"));
 
-        expect(message).toBe(
+        expect(message.toLowerCase()).toContain(
           canDisableExpiry
-            ? 'Auth ID has invalid prefix: expected prefix "hskey-authreq-"'
-            : "Registration ID must be 24 characters long",
+            ? 'auth id has invalid prefix: expected prefix "hskey-authreq-"'
+            : "registration id must be 24 characters long",
         );
       });
     });
@@ -459,8 +487,8 @@ for (const version of testedVersions()) {
       const user = await tailnet.api.users.create({ name: "owner" });
       await tailnet.node({ name: "owned", user: user.name });
 
-      expect(await rejection(tailnet.api.users.delete(user.id))).toBe(
-        "User not empty: node(s) found",
+      expect(await rejection(tailnet.api.users.delete(user.id))).toMatch(
+        /user not empty: node\(s\) found/i,
       );
     });
 

@@ -1,10 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { action } from "~/routes/auth/login/page";
+import { loader as machines } from "~/routes/machines/overview";
+import { loader as users } from "~/routes/users/overview";
 
+import { usesRenamedKeys } from "../../harness/headscale";
 import { createTailnet, type Tailnet } from "../../harness/tailnet";
 import { testedVersions } from "../../harness/versions";
-import { createTestApp, type TestApp } from "../../support/app";
+import { createTestApp, statusOf, type TestApp } from "../../support/app";
 
 async function signIn(app: TestApp, form: Record<string, string>) {
   return app.call(action, "/login", { form });
@@ -33,6 +36,27 @@ describe.for(testedVersions())("API key sign-in on Headscale %s", (version) => {
     const cookie = (result as Response).headers.get("Set-Cookie")!.split(";")[0];
     const principal = await app.ctx.auth.require(app.request("/machines", { as: cookie }));
     expect(principal).toMatchObject({ kind: "api_key", apiKey });
+  });
+
+  test("a key revoked in Headscale can't read pages other sessions loaded", async () => {
+    const known = new Set((await app.api.apiKeys.list()).map((key) => key.prefix));
+    const apiKey = await tailnet.server.createApiKey();
+    const { prefix } = (await app.api.apiKeys.list()).find((key) => !known.has(key.prefix))!;
+    const { cookie } = await app.signInWithApiKey(apiKey);
+    const other = await app.signInWithApiKey(apiKey);
+    expect(statusOf(await app.call(machines, "/machines", { as: cookie }))).toBe(200);
+
+    const command = usesRenamedKeys(version)
+      ? ["api", "keys", "delete", prefix, "--force"]
+      : ["apikeys", "expire", "--prefix", prefix];
+    const revoked = await tailnet.server.container.exec(["headscale", ...command]);
+    expect(revoked.exitCode, revoked.output).toBe(0);
+
+    const result = (await app.call(machines, "/machines", { as: cookie })) as Response;
+    expect(result.headers.get("Location")).toBe("/login");
+
+    const userList = (await app.call(users, "/users", { as: other.cookie })) as Response;
+    expect(userList.headers.get("Location")).toBe("/login");
   });
 
   test("a key Headscale doesn't know is refused", async () => {

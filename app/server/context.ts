@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { createContext, RouterContextProvider } from "react-router";
+import { createContext, redirect, RouterContextProvider } from "react-router";
 
 import log from "~/utils/log";
 
@@ -9,8 +9,14 @@ import { loadIntegration } from "./config/integration";
 import { createDbClient } from "./db/client.server";
 import { disabled, enabled, type Feature } from "./feature";
 import { createHeadscale, type HeadscaleClient } from "./headscale/api";
+import { isDataUnauthorizedError, isHeadscaleUnavailable } from "./headscale/api/error-client";
 import { loadHeadscaleConfig } from "./headscale/config-loader";
-import { createLiveStore, nodesResource, usersResource } from "./headscale/live-store";
+import {
+  createLiveStore,
+  hostDetailsResource,
+  nodesResource,
+  usersResource,
+} from "./headscale/live-store";
 import { type AgentManager, createAgentManager } from "./hp-agent";
 import { createOidcService, type OidcService } from "./oidc/provider";
 import { createAuthService, type Principal } from "./web/auth";
@@ -77,7 +83,7 @@ export async function createAppContext(config: HeadplaneConfig) {
   });
 
   const oidc = buildOidc(config, headscaleApiKey);
-  const hsLive = createLiveStore([nodesResource, usersResource]);
+  const hsLive = createLiveStore([nodesResource, usersResource, hostDetailsResource]);
   const hs = await loadHeadscaleConfig(
     config.headscale.config_path,
     config.headscale.dns_records_path,
@@ -99,7 +105,27 @@ export async function createAppContext(config: HeadplaneConfig) {
   ): Promise<{ principal: Principal; api: HeadscaleClient }> {
     const principal = await auth.require(request);
     const apiKey = auth.getHeadscaleApiKey(principal);
-    return { principal, api: headscale.client(apiKey) };
+    const api = headscale.client(apiKey);
+
+    // Pages are served from snapshots that other sessions fetched, so a user's
+    // own key has to still work before they see them.
+    if (principal.kind === "api_key") {
+      try {
+        await api.apiKeys.verify();
+      } catch (error) {
+        if (isDataUnauthorizedError(error)) {
+          log.warn("auth", "Logging out %s due to expired API key", principal.displayName);
+          throw redirect("/login", {
+            headers: { "Set-Cookie": await auth.destroySession(request) },
+          });
+        }
+
+        // With Headscale down, pages still load and say the data may be stale.
+        if (!isHeadscaleUnavailable(error)) throw error;
+      }
+    }
+
+    return { principal, api };
   }
 
   function startServices() {

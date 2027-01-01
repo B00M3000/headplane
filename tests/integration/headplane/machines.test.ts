@@ -3,9 +3,11 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { loader as machineLoader } from "~/routes/machines/machine";
 import { machineAction } from "~/routes/machines/machine-actions";
 import { loader as machinesLoader } from "~/routes/machines/overview";
+import { gte, parseServerVersion } from "~/server/headscale/api/server-version";
 import type { Machine } from "~/types";
 import type { ActionResult } from "~/utils/form";
 
+import { usesRenamedKeys } from "../../harness/headscale";
 import { createTailnet, type Tailnet } from "../../harness/tailnet";
 import { testedVersions } from "../../harness/versions";
 import { waitFor } from "../../harness/wait";
@@ -111,14 +113,21 @@ describe("machines on a real tailnet", () => {
     });
   });
 
-  test("a deleted machine is gone and its node is signed out", async () => {
+  test("a deleted machine is gone and its node is cut off", async () => {
     const node = await tailnet.node({ name: "retired", user: "alice@" });
 
     const result = await machine({ intent: "delete", node_id: node.id });
     expect((result as Response).headers.get("Location")).toBe("/machines");
     expect((await tailnet.api.nodes.list()).map((n) => n.id)).not.toContain(node.id);
-    await waitFor("the node to be signed out", async () => {
-      expect((await node.status()).BackendState).toBe("NeedsLogin");
+    await waitFor("the node to be cut off", async () => {
+      const status = await node.status();
+      // 0.30 answers a deleted node's requests with 404. Clients before
+      // Tailscale 1.106 retry instead of asking to sign in again.
+      if (usesRenamedKeys(tailnet.version)) {
+        expect(status.Self).toMatchObject({ Online: false });
+      } else {
+        expect(status.BackendState).toBe("NeedsLogin");
+      }
     });
   });
 
@@ -167,7 +176,8 @@ describe("machine tags on a real tailnet", () => {
 
   test("a tag lets the machines its rules allow reach the node", async () => {
     const server = await tailnet.node({ name: "server", user: "alice@" });
-    const laptop = await tailnet.node({ name: "laptop", user: "alice@" });
+    // 0.30 always makes one user's machines peers, so these have two owners.
+    const laptop = await tailnet.node({ name: "laptop", user: "bob@" });
     expect(await peer(laptop, "server")).toBeUndefined();
 
     const result = await machine({
@@ -189,14 +199,14 @@ describe("machine tags on a real tailnet", () => {
     const result = await machine({ intent: "update_tags", node_id: node.id, tags: "server" });
 
     expect(statusOf(result)).toBe(400);
-    expect(formError(result)).toBe("Tag must start with the string 'tag:'");
+    expect(formError(result)).toMatch(/tag must start with the string 'tag:'$/i);
     expect((await node.machine()).tags).toEqual([]);
   });
 });
 
 describe.for(testedVersions())("machine owners and expiry on Headscale %s", (version) => {
   const ownersAreImmutable = version !== "0.27.1";
-  const canDisableExpiry = version.startsWith("0.29.");
+  const canDisableExpiry = gte(parseServerVersion(version), "0.29.0");
   let tailnet: Tailnet;
   let app: TestApp;
   let owner: string;

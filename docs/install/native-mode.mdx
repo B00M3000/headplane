@@ -87,8 +87,10 @@ Until [SSO](/features/sso) or [proxy authentication](/features/proxy-auth) is
 set up, sign in with a Headscale API key:
 
 ```bash
-headscale apikeys create --expiration 90d
+headscale api keys create --expiry 90d
 ```
+
+Before Headscale 0.30, use `headscale apikeys create --expiration 90d`.
 
 See [API keys](/configuration/api-keys) for how keys and sessions work.
 

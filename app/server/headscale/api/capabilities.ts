@@ -58,11 +58,26 @@ export interface Capabilities {
   readonly policySupportsGrants: boolean;
 
   /**
+   * The OIDC user list is `oidc.allowed_emails`, and Headscale exits on the
+   * old `oidc.allowed_users`. Introduced in 0.30.0.
+   */
+  readonly oidcUsesAllowedEmails: boolean;
+
+  /**
+   * `/api/headscale/v0` and `/api/v2` exist. Peers no longer receive the
+   * client version or NAT details of a node, so those are read from there.
+   * Introduced in 0.30.0.
+   */
+  readonly hasHostDetailsApi: boolean;
+
+  /**
    * `oidc.email_verified_required` (default true) makes
    * `allowed_domains` and `allowed_users` refuse an email the provider
    * hasn't marked verified. Introduced in 0.28.0.
    */
   readonly signInCanRequireVerifiedEmail: boolean;
+  /** The CLI's `apikeys` command became `api keys` in 0.30. */
+  readonly cliUsesApiKeysGroup: boolean;
 }
 
 export function capabilitiesFor(version: ServerVersion): Capabilities {
@@ -74,5 +89,8 @@ export function capabilitiesFor(version: ServerVersion): Capabilities {
     keyExpiryCanBeDisabled: gte(version, "0.29.0"),
     policySupportsGrants: gte(version, "0.29.0"),
     signInCanRequireVerifiedEmail: gte(version, "0.28.0"),
+    oidcUsesAllowedEmails: gte(version, "0.30.0"),
+    hasHostDetailsApi: gte(version, "0.30.0"),
+    cliUsesApiKeysGroup: gte(version, "0.30.0"),
   };
 }

@@ -6,8 +6,8 @@ import { loader as oidcCallback } from "~/routes/auth/oidc-callback";
 import { loader as oidcStart } from "~/routes/auth/oidc-start";
 import { restrictionAction } from "~/routes/settings/restrictions/actions";
 
-import { HEADPLANE_URL, HEADSCALE_OIDC, startTailnetDex } from "../../harness/dex";
-import { HARNESS_LABEL } from "../../harness/headscale";
+import { HEADPLANE_URL, headscaleOidc, startTailnetDex } from "../../harness/dex";
+import { HARNESS_LABEL, usesRenamedKeys } from "../../harness/headscale";
 import { createTailnet, type Tailnet } from "../../harness/tailnet";
 import { testedVersions } from "../../harness/versions";
 import { statusOf, type TestApp } from "../../support/app";
@@ -19,7 +19,7 @@ describe.for(testedVersions())("sign-in restrictions on Headscale %s", (version)
   let owner: string;
 
   beforeAll(async () => {
-    tailnet = await createTailnet({ version, headscaleConfig: HEADSCALE_OIDC });
+    tailnet = await createTailnet({ version, headscaleConfig: headscaleOidc(version) });
     dex = await startTailnetDex(tailnet);
 
     app = await tailnet.headplane({
@@ -145,9 +145,12 @@ describe.for(testedVersions())("sign-in restrictions on Headscale %s", (version)
   });
 
   test("a user restriction lets only that user in", async () => {
+    // A 200 means Headscale came back up on the config that was written.
     expect(
       statusOf(await restriction({ intent: "add", type: "user", value: "alice@allowed.test" })),
     ).toBe(200);
+    const written = usesRenamedKeys(version) ? "allowed_emails:" : "allowed_users:";
+    expect(await readFile(tailnet.server.configPath, "utf8")).toContain(written);
 
     await expectRefused("user-outsider", "mallory@other.test");
     await expectAdmitted("user-insider", "alice@allowed.test");

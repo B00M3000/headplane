@@ -1,17 +1,22 @@
 import { describe, expect, test } from "vitest";
 
+import { capabilitiesFor } from "~/server/headscale/api/capabilities";
+import { parseServerVersion } from "~/server/headscale/api/server-version";
 import {
   parseEmailVerifiedClaim,
   parseGroupsClaim,
   type RestrictionClaims,
   type SignInRestrictions,
   signInRefusal,
+  requiresVerifiedEmail,
 } from "~/server/oidc/restrictions";
 
 const none: SignInRestrictions = {
   allowedDomains: [],
   allowedGroups: [],
   allowedUsers: [],
+  allowedEmails: [],
+  malformedKeys: [],
   requireVerifiedEmail: true,
 };
 
@@ -46,6 +51,18 @@ describe("sign-in restrictions", () => {
     expect(allowed(users, {})).toBe(true);
     expect(allowed(users, { email: "Alice@example.com" })).toBe(false);
     expect(allowed(users, { email: undefined })).toBe(false);
+  });
+
+  test("the 0.30 email list restricts like the old user list", () => {
+    const emails = { allowedEmails: ["alice@example.com"] };
+
+    expect(allowed(emails, {})).toBe(true);
+    expect(allowed(emails, { email: "mallory@example.com" })).toBe(false);
+    expect(allowed(emails, { emailVerified: false })).toBe(false);
+  });
+
+  test("a list Headplane can't read refuses everyone", () => {
+    expect(allowed({ malformedKeys: ["allowed_emails"] }, {})).toBe(false);
   });
 
   test("groups need one exact match, and no claim means no groups", () => {
@@ -89,5 +106,26 @@ describe("restriction claims", () => {
     expect(parseEmailVerifiedClaim("yes")).toBe(false);
     expect(parseEmailVerifiedClaim(1)).toBe(false);
     expect(parseEmailVerifiedClaim(undefined)).toBe(false);
+  });
+});
+
+describe("requiring a verified email", () => {
+  function required(version: string, keys: Parameters<typeof requiresVerifiedEmail>[0]) {
+    const parsed = parseServerVersion(version);
+    return requiresVerifiedEmail(keys, { version: parsed, capabilities: capabilitiesFor(parsed) });
+  }
+
+  test.for<[string, Parameters<typeof requiresVerifiedEmail>[0], boolean]>([
+    ["0.29.8", { emailVerifiedRequired: false }, false],
+    ["0.29.8", { requireVerifiedEmail: false }, true],
+    ["0.30.0", { requireVerifiedEmail: false }, false],
+    ["0.30.0", { emailVerifiedRequired: false }, true],
+    ["0.27.1", {}, false],
+    ["dev", { emailVerifiedRequired: false }, false],
+    ["dev", { requireVerifiedEmail: false }, false],
+    ["dev", { emailVerifiedRequired: false, requireVerifiedEmail: true }, true],
+    ["dev", {}, true],
+  ])("on %s with %o is %s", ([version, keys, expected]) => {
+    expect(required(version, keys)).toBe(expected);
   });
 });

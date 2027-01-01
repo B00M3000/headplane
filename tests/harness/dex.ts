@@ -1,8 +1,9 @@
 import tc from "testcontainers";
 import { Agent, request } from "undici";
 
+import { usesRenamedKeys } from "./headscale";
 import type { Tailnet } from "./tailnet";
-import { DEX_IMAGE } from "./versions";
+import { DEX_IMAGE, type HeadscaleVersion } from "./versions";
 import { waitFor } from "./wait";
 
 export async function startDex() {
@@ -49,15 +50,19 @@ staticPasswords:
 `;
 
 // For createTailnet's headscaleConfig, followed by startTailnetDex.
-export const HEADSCALE_OIDC = {
-  oidc: {
-    issuer: ISSUER,
-    client_id: "headscale",
-    client_secret: "headscale-secret",
-    // Dex joins the tailnet's network after Headscale starts.
-    only_start_if_oidc_is_available: false,
-  },
-};
+export function headscaleOidc(version: HeadscaleVersion) {
+  return {
+    oidc: {
+      issuer: ISSUER,
+      client_id: "headscale",
+      client_secret: "headscale-secret",
+      // Dex joins the tailnet's network after Headscale starts.
+      ...(usesRenamedKeys(version)
+        ? { require_provider_at_startup: false }
+        : { only_start_if_oidc_is_available: false }),
+    },
+  };
+}
 
 // Dex on the tailnet's network with clients for Headscale and Headplane, and
 // alice@allowed.test, mallory@other.test and eve@other.test, all with the

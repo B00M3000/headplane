@@ -18,7 +18,7 @@ import { stringify } from "yaml";
 
 import { PASSWORD_HASH } from "./dex";
 import { startHeadplane, writeHeadplaneConfig } from "./headplane";
-import { freePort } from "./headscale";
+import { freePort, usesRenamedKeys } from "./headscale";
 import { applyScenario } from "./scenario";
 import homelab from "./scenarios/homelab";
 import { createTailnet, type Tailnet } from "./tailnet";
@@ -311,7 +311,9 @@ export async function takeScreenshots(version: HeadscaleVersion, port: number) {
       // For the sign-in restrictions page. Headscale can't reach Dex on the
       // host's localhost, so it starts without it.
       oidc: {
-        only_start_if_oidc_is_available: false,
+        ...(usesRenamedKeys(version)
+          ? { require_provider_at_startup: false }
+          : { only_start_if_oidc_is_available: false }),
         issuer: dex.issuer,
         client_id: "headscale",
         client_secret: "headscale-secret",

@@ -15,6 +15,7 @@ import {
   headscaleLiveStoreContext,
   requestApiContext,
 } from "~/server/context";
+import { lookupHostInfo } from "~/server/headscale/host-info";
 import { nodesResource, usersResource } from "~/server/headscale/live-store";
 import { Capabilities } from "~/server/web/roles";
 import { getOSInfo, getTSVersion } from "~/utils/host-info";
@@ -61,7 +62,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 
   const agents = agentsFeature.state === "enabled" ? agentsFeature.value : undefined;
   const [lookup, policyResult] = await Promise.allSettled([
-    agents?.lookup([node.nodeKey]),
+    agents && lookupHostInfo([node.nodeKey], agents, headscaleLiveStore, api),
     api.policy.get(),
   ]);
   const stats = lookup.status === "fulfilled" ? lookup.value : undefined;
@@ -292,23 +293,29 @@ export default function Page({
             <Attribute
               name="Varies"
               tooltip="Whether the machine is behind a difficult NAT that changes its IP address depending on the destination."
-              value={stats.NetInfo?.MappingVariesByDestIP ? "Yes" : "No"}
+              value={yesNo(stats.NetInfo?.MappingVariesByDestIP)}
             />
             <Attribute
               name="Hairpinning"
               tooltip="Whether the machine needs to traverse NATs with hairpinning."
-              value={stats.NetInfo?.HairPinning ? "Yes" : "No"}
+              value={yesNo(stats.NetInfo?.HairPinning)}
             />
-            <Attribute name="IPv6" value={stats.NetInfo?.WorkingIPv6 ? "Yes" : "No"} />
-            <Attribute name="UDP" value={stats.NetInfo?.WorkingUDP ? "Yes" : "No"} />
-            <Attribute name="UPnP" value={stats.NetInfo?.UPnP ? "Yes" : "No"} />
-            <Attribute name="PCP" value={stats.NetInfo?.PCP ? "Yes" : "No"} />
-            <Attribute name="NAT-PMP" value={stats.NetInfo?.PMP ? "Yes" : "No"} />
+            <Attribute name="IPv6" value={yesNo(stats.NetInfo?.WorkingIPv6)} />
+            <Attribute name="UDP" value={yesNo(stats.NetInfo?.WorkingUDP)} />
+            <Attribute name="UPnP" value={yesNo(stats.NetInfo?.UPnP)} />
+            <Attribute name="PCP" value={yesNo(stats.NetInfo?.PCP)} />
+            <Attribute name="NAT-PMP" value={yesNo(stats.NetInfo?.PMP)} />
           </SettingList>
         </Section>
       ) : undefined}
     </div>
   );
+}
+
+// A machine that never sent a value isn't a "No".
+function yesNo(value: boolean | null | undefined) {
+  if (typeof value !== "boolean") return "Unknown";
+  return value ? "Yes" : "No";
 }
 
 function getIpv4Address(addresses: string[]) {

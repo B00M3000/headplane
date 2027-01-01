@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"tailscale.com/tailcfg"
 )
 
 // Checks to make sure all required environment variables are set.
@@ -44,7 +46,9 @@ func CheckControl(config *Config) error {
 		testURL = testURL[:len(testURL)-1]
 	}
 
-	testURL = fmt.Sprintf("%s/key?v=116", testURL)
+	// Headscale refuses versions it no longer supports, so ask as the linked
+	// Tailscale library would.
+	testURL = fmt.Sprintf("%s/key?v=%d", testURL, tailcfg.CurrentCapabilityVersion)
 	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Get(testURL)
 	if err != nil {

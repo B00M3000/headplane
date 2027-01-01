@@ -74,6 +74,17 @@ export function isDataWithApiError(error: unknown): error is { data: HeadscaleAP
   return error != null && typeof error === "object" && "data" in error && isApiError(error.data);
 }
 
+/** True when Headscale couldn't answer, as opposed to refusing the request. */
+export function isHeadscaleUnavailable(error: unknown): boolean {
+  if (error == null || typeof error !== "object" || !("data" in error)) return false;
+  // Only what a proxy answers for a server it can't reach. A 500 may be
+  // Headscale failing to accept the key.
+  return (
+    isConnectionError(error.data) ||
+    (isApiError(error.data) && [502, 503, 504].includes(error.data.statusCode))
+  );
+}
+
 export function headscaleErrorMessage(error: unknown): string | undefined {
   if (error == null || typeof error !== "object" || !("data" in error)) {
     return undefined;
@@ -88,6 +99,10 @@ export function headscaleErrorMessage(error: unknown): string | undefined {
   }
 
   const { data, rawData, statusCode } = error.data;
+  if (statusCode === 429) {
+    return "Headscale is getting too many requests. Wait a few seconds and try again.";
+  }
+
   const message =
     data != null && typeof data.message === "string" && data.message.length > 0
       ? data.message

@@ -1,10 +1,16 @@
 import { data } from "react-router";
 
 import Callout from "~/components/callout";
+import Code from "~/components/code";
 import Link from "~/components/link";
 import PageError from "~/components/page-error";
 import PageHeader from "~/components/page-header";
-import { authContext, headscaleConfigContext, integrationContext } from "~/server/context";
+import {
+  authContext,
+  headscaleConfigContext,
+  headscaleContext,
+  integrationContext,
+} from "~/server/context";
 import { Capabilities } from "~/server/web/roles";
 import { toastClientAction } from "~/utils/toast";
 
@@ -25,13 +31,22 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     });
   }
 
+  // Older releases ignore allowed_emails, which leaves no email allowlist.
+  const headscale = context.get(headscaleContext);
+  const hasEmails = oidc.allowedEmails.length > 0 || oidc.malformedKeys.includes("allowed_emails");
+  if (hasEmails) await headscale.refreshVersion();
+  const ignoresAllowedEmails =
+    hasEmails && !headscale.version.unknown && !headscale.capabilities.oidcUsesAllowedEmails;
+
   return {
     access: auth.can(principal, Capabilities.configure_iam),
     settings: {
       domains: [...new Set(oidc.allowedDomains)],
       groups: [...new Set(oidc.allowedGroups)],
-      users: [...new Set(oidc.allowedUsers)],
+      users: [...new Set([...oidc.allowedUsers, ...oidc.allowedEmails])],
     },
+    ignoresAllowedEmails,
+    malformedKeys: oidc.malformedKeys,
     writable: headscaleConfig.writable(),
     isAutoApplied: context.get(integrationContext) !== undefined,
   };
@@ -41,7 +56,7 @@ export const action = restrictionAction;
 export const clientAction = toastClientAction;
 
 export default function Page({
-  loaderData: { access, writable, isAutoApplied, settings },
+  loaderData: { access, writable, isAutoApplied, settings, ignoresAllowedEmails, malformedKeys },
 }: Route.ComponentProps) {
   const isDisabled = !writable || !access;
 
@@ -59,6 +74,18 @@ export default function Page({
         }
         title="Sign-in restrictions"
       />
+      {ignoresAllowedEmails && (
+        <Callout className="mb-6" title="Headscale ignores oidc.allowed_emails" variant="warning">
+          Only Headscale 0.30 and newer read it, so this version doesn't limit who can sign in to it
+          by that list. Until you upgrade, use <Code>oidc.allowed_users</Code>.
+        </Callout>
+      )}
+      {malformedKeys.map((key) => (
+        <Callout className="mb-6" key={key} title={`oidc.${key} isn't a list`} variant="error">
+          Headplane refuses every SSO sign-in except the owner's until this is fixed in the
+          Headscale configuration.
+        </Callout>
+      ))}
       {isDisabled && (
         <Callout className="mb-6">
           {access
@@ -76,9 +103,26 @@ export default function Page({
           to restart it automatically.
         </Callout>
       )}
-      <RestrictionSection isDisabled={isDisabled} type="domain" values={settings.domains} />
-      <RestrictionSection isDisabled={isDisabled} type="group" values={settings.groups} />
-      <RestrictionSection isDisabled={isDisabled} type="user" values={settings.users} />
+      <RestrictionSection
+        isDisabled={isDisabled}
+        isUnreadable={malformedKeys.includes("allowed_domains")}
+        type="domain"
+        values={settings.domains}
+      />
+      <RestrictionSection
+        isDisabled={isDisabled}
+        isUnreadable={malformedKeys.includes("allowed_groups")}
+        type="group"
+        values={settings.groups}
+      />
+      <RestrictionSection
+        isDisabled={isDisabled}
+        isUnreadable={
+          malformedKeys.includes("allowed_users") || malformedKeys.includes("allowed_emails")
+        }
+        type="user"
+        values={settings.users}
+      />
     </>
   );
 }
