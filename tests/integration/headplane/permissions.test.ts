@@ -1,20 +1,11 @@
-import type { RouteConfigEntry } from "@react-router/dev/routes";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
-import routes from "~/routes";
 import { machineAction } from "~/routes/machines/machine-actions";
 import type { Role } from "~/server/web/roles";
 
 import { createTailnet, type Tailnet } from "../../harness/tailnet";
 import { statusOf, type TestApp } from "../../support/app";
-
-type Handler = ((args: never) => unknown) & { intents?: string[] };
-interface RouteModule {
-  loader?: Handler;
-  action?: Handler;
-}
-
-const modules = import.meta.glob<RouteModule>("/app/{routes,layout}/**/*.{ts,tsx}");
+import { label, type RouteEntry, routeHandlers } from "../../support/routes";
 
 // Everything else needs a signed-in user with dashboard access.
 const PUBLIC = new Set([
@@ -43,36 +34,7 @@ const SELF_SERVICE = new Set([
   "routes/settings/agent.tsx",
 ]);
 
-interface Entry {
-  file: string;
-  path: string;
-  module: RouteModule;
-  intent?: string;
-}
-
-async function flatten(entries: RouteConfigEntry[], parent = ""): Promise<Entry[]> {
-  const flat: Entry[] = [];
-  for (const entry of entries) {
-    const path = entry.path ? `${parent}/${entry.path}`.replace(/\/+/g, "/") : parent;
-    const load = modules[`/app/${entry.file}`];
-    if (!load) throw new Error(`No module for ${entry.file}`);
-
-    flat.push({ file: entry.file, path: path || "/", module: await load() });
-    flat.push(...(await flatten(entry.children ?? [], path)));
-  }
-
-  return flat;
-}
-
-const guarded = (await flatten(await routes)).filter((entry) => !PUBLIC.has(entry.file));
-const loaders = guarded.filter((entry) => entry.module.loader);
-const actions = guarded
-  .filter((entry) => entry.module.action)
-  .flatMap((entry) =>
-    (entry.module.action!.intents ?? [undefined]).map((intent) => ({ ...entry, intent })),
-  );
-
-const label = (entry: Entry) => `${entry.file} ${entry.intent ?? ""}`.trim();
+const { loaders, actions } = await routeHandlers(PUBLIC);
 
 describe("route permissions", () => {
   let tailnet: Tailnet;
@@ -115,7 +77,7 @@ describe("route permissions", () => {
     await tailnet?.dispose();
   });
 
-  function callAction(entry: Entry, as?: string) {
+  function callAction(entry: RouteEntry, as?: string) {
     return app.call(entry.module.action!, entry.path, {
       as,
       form: { ...form, ...(entry.intent ? { intent: entry.intent } : {}) },

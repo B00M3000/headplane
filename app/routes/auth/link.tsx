@@ -3,6 +3,7 @@ import { data, Form, Link as RouterLink, redirect, useNavigation } from "react-r
 import Button from "~/components/button";
 import Select from "~/components/select";
 import { authContext } from "~/server/context";
+import { isDataWithApiError } from "~/server/headscale/api/error-client";
 import { isUserPrincipal } from "~/server/web/auth";
 import { autoLink, listPickableUsers } from "~/server/web/link";
 import { Capabilities } from "~/server/web/roles";
@@ -16,7 +17,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
   try {
     principal = await auth.require(request);
-  } catch {
+  } catch (error) {
+    if (error instanceof Response || isDataWithApiError(error)) throw error;
     return redirect("/login");
   }
 

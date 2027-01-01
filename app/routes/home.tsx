@@ -16,6 +16,7 @@ import {
   headscaleLiveStoreContext,
   requestApiContext,
 } from "~/server/context";
+import { isDataWithApiError } from "~/server/headscale/api/error-client";
 import { usersResource } from "~/server/headscale/live-store";
 import { isUserPrincipal } from "~/server/web/auth";
 import { autoLink } from "~/server/web/link";
@@ -32,7 +33,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   let principal: Awaited<ReturnType<typeof auth.require>>;
   try {
     principal = await auth.require(request);
-  } catch {
+  } catch (error) {
+    if (error instanceof Response || isDataWithApiError(error)) throw error;
     return redirect("/login");
   }
 

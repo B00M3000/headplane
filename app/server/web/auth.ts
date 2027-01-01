@@ -3,13 +3,14 @@ import { isIP } from "node:net";
 
 import { eq, lt, sql } from "drizzle-orm";
 import { NodeSQLiteDatabase } from "drizzle-orm/node-sqlite";
-import { createCookie, data } from "react-router";
+import { createCookie, data, redirect } from "react-router";
 import { ulid } from "ulidx";
 
 import type { Machine } from "~/types";
 import log from "~/utils/log";
 
 import { type HeadplaneUser, authSessions, users } from "../db/schema";
+import { isDataUnauthorizedError, isHeadscaleUnavailable } from "../headscale/api/error-client";
 import type { JwtAuthService } from "./jwt-auth";
 import { Capabilities, type Role, Roles, capsForRole } from "./roles";
 
@@ -72,6 +73,8 @@ export type NodeAccess = "full" | "owner" | "none";
 export interface AuthServiceOptions {
   secret: string;
   headscaleApiKey?: string;
+  // Throws unless Headscale accepts this key right now.
+  verifyApiKey: (apiKey: string) => Promise<void>;
   proxyAuth?: ProxyAuthOptions;
   jwtAuth?: JwtAuthOptions;
   db: NodeSQLiteDatabase;
@@ -474,6 +477,24 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
     });
   }
 
+  // A session can outlive its key, and not every route asks Headscale anything,
+  // so the key is checked before the session counts as signed in.
+  async function checkApiKey(request: Request, apiKey: string, displayName: string) {
+    try {
+      await opts.verifyApiKey(apiKey);
+    } catch (error) {
+      if (isDataUnauthorizedError(error)) {
+        log.warn("auth", "Logging out %s due to expired API key", displayName);
+        throw redirect("/login", {
+          headers: { "Set-Cookie": await destroySession(request) },
+        });
+      }
+
+      // With Headscale down, pages still load and say the data may be stale.
+      if (!isHeadscaleUnavailable(error)) throw error;
+    }
+  }
+
   async function resolve(request: Request): Promise<Principal> {
     const jwtPrincipal = await resolveJwtAuthPrincipal(request);
     if (jwtPrincipal) {
@@ -507,10 +528,13 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
         throw new Error("API key session missing credential");
       }
 
+      const displayName = session.api_key_display ?? "API Key";
+      await checkApiKey(request, payload.api_key, displayName);
+
       return {
         kind: "api_key",
         sessionId: session.id,
-        displayName: session.api_key_display ?? "API Key",
+        displayName,
         apiKey: payload.api_key,
       };
     }

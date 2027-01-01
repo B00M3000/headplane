@@ -15,8 +15,10 @@ export async function action({ request, context }: ActionFunctionArgs) {
   let principal: Awaited<ReturnType<typeof auth.require>> | undefined;
   try {
     principal = await auth.require(request);
-  } catch {
-    return redirect("/login");
+  } catch (error) {
+    // A refused key has already ended the session. Anything else, like a key
+    // that can't be checked, mustn't stop someone from signing out.
+    if (error instanceof Response) return error;
   }
 
   // When API key is disabled, we need to explicitly redirect
