@@ -26,9 +26,11 @@ interface Props {
   type: RestrictionType;
   values: string[];
   isDisabled: boolean;
+  // The list in the file can't be read, so an empty one doesn't mean anyone.
+  isUnreadable?: boolean;
 }
 
-export default function RestrictionSection({ type, values, isDisabled }: Props) {
+export default function RestrictionSection({ type, values, isDisabled, isUnreadable }: Props) {
   const { title, description, empty } = copy[type];
 
   return (
@@ -38,7 +40,9 @@ export default function RestrictionSection({ type, values, isDisabled }: Props) 
       title={title}
     >
       {values.length === 0 ? (
-        <p className="text-muted py-2.5 text-sm">{empty}</p>
+        <p className="text-muted py-2.5 text-sm">
+          {isUnreadable ? "This list can't be read. See the warning above." : empty}
+        </p>
       ) : (
         <RowList>
           {values.map((value) => (
