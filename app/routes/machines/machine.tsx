@@ -19,7 +19,13 @@ import { lookupHostInfo } from "~/server/headscale/host-info";
 import { nodesResource, usersResource } from "~/server/headscale/live-store";
 import { Capabilities } from "~/server/web/roles";
 import { getOSInfo, getTSVersion } from "~/utils/host-info";
-import { extractTagOwnerTags, isNoExpiry, mapNodes, sortAssignableTags } from "~/utils/node-info";
+import {
+  extractTagOwnerTags,
+  isNoExpiry,
+  lastSeenTime,
+  mapNodes,
+  sortAssignableTags,
+} from "~/utils/node-info";
 import { toastClientAction } from "~/utils/toast";
 import { getUserDisplayName, isTaggedDevicesUser } from "~/utils/user";
 
@@ -226,7 +232,7 @@ export default function Page({
           <Attribute name="Created" value={new Date(node.createdAt).toLocaleString()} />
           <Attribute
             name="Last seen"
-            value={node.online ? "Connected" : new Date(node.lastSeen).toLocaleString()}
+            value={node.online ? "Connected" : (lastSeenTime([node])?.toLocaleString() ?? "Never")}
           />
           <Attribute
             name="Key expiry"

@@ -1,6 +1,6 @@
 import type { ConnectorMachine } from "~/server/connectors/load";
 import type { Connector } from "~/server/connectors/status";
-import { isNoExpiry } from "~/utils/node-info";
+import { lastSeenTime } from "~/utils/node-info";
 import { formatTimeDelta } from "~/utils/time";
 
 // A group's hosts in one line each. None of it is shown as current while
@@ -20,11 +20,8 @@ export function hostsLastSeen(hosts: ConnectorMachine[], reachable: boolean) {
   if (!reachable) return "Unknown";
   if (hosts.some((host) => host.online)) return "Connected";
 
-  // A machine that never connected has no time, which looks like no expiry.
-  const times = hosts
-    .filter((host) => !isNoExpiry(host.lastSeen))
-    .map((host) => new Date(host.lastSeen!).getTime());
-  return times.length > 0 ? formatTimeDelta(new Date(Math.max(...times))) : "Never";
+  const lastSeen = lastSeenTime(hosts);
+  return lastSeen ? formatTimeDelta(lastSeen) : "Never";
 }
 
 // A connector's page is opened by one of its machines. When that one is about

@@ -27,6 +27,15 @@ export function isKeyWithoutExpiry(key: Pick<PreAuthKey, "createdAt" | "expirati
   return lifetime >= (NEVER_EXPIRES_DAYS - 1) * 86_400_000;
 }
 
+// When any of the machines last connected, or undefined if none ever did. Like
+// an expiry, a missing time can be empty or Go's zero time.
+export function lastSeenTime(machines: Pick<Machine, "lastSeen">[]): Date | undefined {
+  const times = machines
+    .filter((machine) => !isNoExpiry(machine.lastSeen))
+    .map((machine) => new Date(machine.lastSeen!).getTime());
+  return times.length > 0 ? new Date(Math.max(...times)) : undefined;
+}
+
 export function mapNodes(
   nodes: Machine[],
   stats?: Record<string, HostInfo> | undefined,

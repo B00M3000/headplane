@@ -1,8 +1,8 @@
-import { ArrowUp, Copy } from "lucide-react";
+import { ArrowUp } from "lucide-react";
 import { useMemo } from "react";
 
+import AddressMenu from "~/components/address-menu";
 import Link from "~/components/link";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "~/components/menu";
 import StatusCircle from "~/components/status-circle";
 import { TableCell } from "~/components/table";
 import { ExitNodeTag } from "~/components/tags/ExitNode";
@@ -13,11 +13,9 @@ import { TailscaleSSHTag } from "~/components/tags/TailscaleSSH";
 import Tooltip from "~/components/tooltip";
 import type { NodeAccess } from "~/server/web/auth";
 import type { User } from "~/types";
-import { copyToClipboard } from "~/utils/copy";
 import * as hinfo from "~/utils/host-info";
-import { isNoExpiry, type PopulatedNode } from "~/utils/node-info";
+import { isNoExpiry, lastSeenTime, type PopulatedNode } from "~/utils/node-info";
 import { formatTimeDelta } from "~/utils/time";
-import toast from "~/utils/toast";
 import { getUserDisplayName, isTaggedDevicesUser } from "~/utils/user";
 
 import MenuOptions from "./menu";
@@ -27,6 +25,7 @@ interface Props {
   users: User[];
   isAgent?: boolean;
   latestVersion?: string;
+  isMagicOff: boolean;
   magic?: string;
   access: NodeAccess;
   existingTags?: string[];
@@ -40,6 +39,7 @@ export default function MachineRow({
   users,
   isAgent,
   latestVersion,
+  isMagicOff,
   magic,
   access,
   existingTags,
@@ -49,25 +49,8 @@ export default function MachineRow({
 }: Props) {
   const uiTags = useMemo(() => uiTagsForNode(node, isAgent), [node, isAgent]);
 
-  const addresses = useMemo(() => {
-    const list = node.ipAddresses.map((ip) => ({
-      label: ip.includes(":") ? "IPv6" : "IPv4",
-      value: ip,
-    }));
-
-    list.sort((a, b) => a.label.localeCompare(b.label));
-    if (magic) {
-      list.push({ label: "MagicDNS", value: `${node.givenName}.${magic}` });
-    }
-
-    return list;
-  }, [magic, node.givenName, node.ipAddresses]);
-
   const isConnected = node.online && !node.expired;
-  const [ipv4, ipv6] = [
-    addresses.find((a) => a.label === "IPv4"),
-    addresses.find((a) => a.label === "IPv6"),
-  ];
+  const lastSeen = lastSeenTime([node]);
 
   return (
     <tr className="group">
@@ -91,36 +74,12 @@ export default function MachineRow({
         </div>
       </TableCell>
       <TableCell label="Addresses">
-        <Menu>
-          <MenuTrigger className="hover:bg-hover -mx-1 -my-0.5 cursor-pointer flex-col items-start rounded-sm px-1 py-0.5 font-mono text-xs leading-5">
-            {ipv4 ? (
-              <span className="flex items-center gap-1.5">
-                {ipv4.value}
-                <Copy className="text-muted size-3 opacity-0 transition-opacity group-hover:opacity-100 [@media(hover:none)]:opacity-100" />
-              </span>
-            ) : undefined}
-            {ipv6 ? <span className="text-muted">{ipv6.value}</span> : undefined}
-          </MenuTrigger>
-          <MenuContent>
-            {addresses.map(({ label, value }) => (
-              <MenuItem
-                key={value}
-                onClick={async () => {
-                  const isCopied = await copyToClipboard(value);
-                  toast(isCopied ? `Copied ${value}` : "Copy failed. Copy the address manually.");
-                }}
-              >
-                <div className="flex w-full items-center justify-between gap-x-6">
-                  <div>
-                    <p className="text-muted text-xs">{label}</p>
-                    <p className="font-mono text-sm">{value}</p>
-                  </div>
-                  <Copy className="text-muted size-3.5" />
-                </div>
-              </MenuItem>
-            ))}
-          </MenuContent>
-        </Menu>
+        <AddressMenu
+          ipAddresses={node.ipAddresses}
+          isMagicOff={isMagicOff}
+          magic={magic}
+          name={node.givenName}
+        />
       </TableCell>
       {/* We pass undefined when agents are not enabled */}
       {isAgent !== undefined ? (
@@ -151,14 +110,12 @@ export default function MachineRow({
       <TableCell className="whitespace-nowrap" label="Last seen">
         {isConnected ? (
           <span className="text-ok">Connected</span>
-        ) : (
-          <span
-            className="text-muted"
-            suppressHydrationWarning
-            title={new Date(node.lastSeen).toLocaleString()}
-          >
-            {formatTimeDelta(new Date(node.lastSeen))}
+        ) : lastSeen ? (
+          <span className="text-muted" suppressHydrationWarning title={lastSeen.toLocaleString()}>
+            {formatTimeDelta(lastSeen)}
           </span>
+        ) : (
+          <span className="text-muted">Never</span>
         )}
       </TableCell>
       <TableCell className="align-middle">

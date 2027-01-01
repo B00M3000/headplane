@@ -30,6 +30,7 @@ import { latestTailscaleVersion } from "~/server/tailscale-release";
 import { Capabilities } from "~/server/web/roles";
 import {
   extractTagOwnerTags,
+  lastSeenTime,
   mapNodes,
   sortAssignableTags,
   type PopulatedNode,
@@ -98,6 +99,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     latestVersion: agents ? latestTailscaleVersion() : undefined,
     // `undefined` keeps the tag dialog from flagging every tag as undeclared.
     policyTags: extractTagOwnerTags(policy),
+    isMagicOff: headscaleConfig.isMagicDNSOff(),
     magic,
     nodes,
     populatedNodes,
@@ -217,7 +219,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
             comparison = a.online ? 1 : -1;
             break;
           }
-          comparison = new Date(a.lastSeen).getTime() - new Date(b.lastSeen).getTime();
+          comparison = (lastSeenTime([a])?.getTime() ?? 0) - (lastSeenTime([b])?.getTime() ?? 0);
           break;
         }
       }
@@ -342,6 +344,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
                 access={loaderData.access[node.id] ?? "none"}
                 key={node.id}
                 latestVersion={loaderData.latestVersion}
+                isMagicOff={loaderData.isMagicOff}
                 magic={loaderData.magic}
                 node={node}
                 users={loaderData.users}

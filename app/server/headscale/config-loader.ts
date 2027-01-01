@@ -158,6 +158,8 @@ interface HeadscaleConfig {
   writable: () => boolean;
   getDNSConfig: () => DNSConfigView;
   getMagicDNSBaseDomain: () => string | undefined;
+  // False when the file can't be read, since it isn't known then.
+  isMagicDNSOff: () => boolean;
   getOIDCConfig: () => OIDCConfigView | undefined;
   hasOIDCConfig: () => boolean;
   dnsRecords: () => DNSRecord[];
@@ -188,6 +190,7 @@ function createHeadscaleConfig(
     writable: () => writable(state),
     getDNSConfig: () => getDNSConfig(state),
     getMagicDNSBaseDomain: () => getMagicDNSBaseDomain(state),
+    isMagicDNSOff: () => readable(state) && !getDNSConfig(state).magicDns,
     getOIDCConfig: () => getOIDCConfig(state),
     hasOIDCConfig: () => hasOIDCConfig(state),
     dnsRecords: () => dnsRecords(state),

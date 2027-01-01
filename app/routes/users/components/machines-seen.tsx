@@ -1,7 +1,8 @@
+import { lastSeenTime } from "~/utils/node-info";
 import { formatTimeDelta } from "~/utils/time";
 
 interface MachinesSeenProps {
-  machines: { online: boolean; lastSeen: string }[];
+  machines: { online: boolean; lastSeen: string | null }[];
 }
 
 export default function MachinesSeen({ machines }: MachinesSeenProps) {
@@ -13,7 +14,11 @@ export default function MachinesSeen({ machines }: MachinesSeenProps) {
     return <span className="text-ok">Connected</span>;
   }
 
-  const lastSeen = new Date(Math.max(...machines.map((m) => new Date(m.lastSeen).getTime())));
+  const lastSeen = lastSeenTime(machines);
+  if (!lastSeen) {
+    return <span className="text-muted">Never</span>;
+  }
+
   return (
     <span className="text-muted" suppressHydrationWarning title={lastSeen.toLocaleString()}>
       {formatTimeDelta(lastSeen)}

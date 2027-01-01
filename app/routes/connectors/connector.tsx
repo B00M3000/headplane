@@ -1,5 +1,6 @@
 import { data, redirect, useFetchers, useNavigate, useNavigation } from "react-router";
 
+import AddressMenu from "~/components/address-menu";
 import Chip from "~/components/chip";
 import Link from "~/components/link";
 import PageError from "~/components/page-error";
@@ -9,7 +10,11 @@ import StatusCircle from "~/components/status-circle";
 import { Table, TableBody, TableCell, TableHeader } from "~/components/table";
 import { loadConnectors } from "~/server/connectors/load";
 import { EXIT_CONNECTOR_ID, findConnector, type ConnectorStatus } from "~/server/connectors/status";
-import { headscaleLiveStoreContext, requestApiContext } from "~/server/context";
+import {
+  headscaleConfigContext,
+  headscaleLiveStoreContext,
+  requestApiContext,
+} from "~/server/context";
 import { nodesResource } from "~/server/headscale/live-store";
 
 import type { Route } from "./+types/connector";
@@ -44,7 +49,15 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     throw data(null, { status: 404 });
   }
 
-  return { connector, machines, reachable, writable };
+  const headscaleConfig = context.get(headscaleConfigContext);
+  return {
+    connector,
+    isMagicOff: headscaleConfig.isMagicDNSOff(),
+    machines,
+    magic: headscaleConfig.getMagicDNSBaseDomain(),
+    reachable,
+    writable,
+  };
 }
 
 function SummaryCard({ label, children }: { label: string; children: React.ReactNode }) {
@@ -57,7 +70,7 @@ function SummaryCard({ label, children }: { label: string; children: React.React
 }
 
 export default function Page({
-  loaderData: { connector, machines, reachable, writable },
+  loaderData: { connector, isMagicOff, machines, magic, reachable, writable },
   params,
 }: Route.ComponentProps) {
   const navigate = useNavigate();
@@ -102,6 +115,16 @@ export default function Page({
         </span>
       ))}
     </span>
+  );
+
+  const addressMenu = (host: (typeof hosts)[number]) => (
+    <AddressMenu
+      ipAddresses={host.ipAddresses}
+      isCompact
+      isMagicOff={isMagicOff}
+      magic={magic}
+      name={host.name}
+    />
   );
 
   const hostLink = (host: (typeof hosts)[number]) => (
@@ -164,8 +187,8 @@ export default function Page({
               <tr key={host.id}>
                 <TableCell>{hostLink(host)}</TableCell>
                 <TableCell>{stateChips(host.id)}</TableCell>
-                <TableCell className="font-mono text-xs">{host.address}</TableCell>
-                <TableCell className="text-muted font-mono text-xs">
+                <TableCell>{addressMenu(host)}</TableCell>
+                <TableCell className="text-muted font-mono text-xs leading-5">
                   {host.version ?? "Unknown"}
                 </TableCell>
                 <TableCell className="text-muted" suppressHydrationWarning>
@@ -184,8 +207,9 @@ export default function Page({
           >
             {hostLink(host)}
             {stateChips(host.id)}
+            <div>{addressMenu(host)}</div>
             <span className="text-muted text-xs break-all" suppressHydrationWarning>
-              {host.address} · Version: {host.version ?? "Unknown"} · Last seen: {lastSeen(host)}
+              Version: {host.version ?? "Unknown"} · Last seen: {lastSeen(host)}
             </span>
           </li>
         ))}
