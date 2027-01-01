@@ -1,6 +1,6 @@
 import { join } from "node:path";
 
-import { createContext, redirect, RouterContextProvider } from "react-router";
+import { createContext, RouterContextProvider } from "react-router";
 
 import log from "~/utils/log";
 
@@ -9,7 +9,6 @@ import { loadIntegration } from "./config/integration";
 import { createDbClient } from "./db/client.server";
 import { disabled, enabled, type Feature } from "./feature";
 import { createHeadscale, type HeadscaleClient } from "./headscale/api";
-import { isDataUnauthorizedError, isHeadscaleUnavailable } from "./headscale/api/error-client";
 import { loadHeadscaleConfig } from "./headscale/config-loader";
 import {
   createLiveStore,
@@ -57,6 +56,7 @@ export async function createAppContext(config: HeadplaneConfig) {
   const auth = createAuthService({
     secret: config.server.cookie_secret,
     headscaleApiKey,
+    verifyApiKey: (apiKey) => headscale.client(apiKey).apiKeys.verify(),
     jwtAuth: jwtAuth
       ? { service: jwtAuth, defaultRole: config.server.jwt_auth?.default_role }
       : undefined,
@@ -106,24 +106,6 @@ export async function createAppContext(config: HeadplaneConfig) {
     const principal = await auth.require(request);
     const apiKey = auth.getHeadscaleApiKey(principal);
     const api = headscale.client(apiKey);
-
-    // Pages are served from snapshots that other sessions fetched, so a user's
-    // own key has to still work before they see them.
-    if (principal.kind === "api_key") {
-      try {
-        await api.apiKeys.verify();
-      } catch (error) {
-        if (isDataUnauthorizedError(error)) {
-          log.warn("auth", "Logging out %s due to expired API key", principal.displayName);
-          throw redirect("/login", {
-            headers: { "Set-Cookie": await auth.destroySession(request) },
-          });
-        }
-
-        // With Headscale down, pages still load and say the data may be stale.
-        if (!isHeadscaleUnavailable(error)) throw error;
-      }
-    }
 
     return { principal, api };
   }

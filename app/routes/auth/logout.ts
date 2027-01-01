@@ -14,7 +14,8 @@ export async function action({ request, context }: ActionFunctionArgs) {
 
   let principal: Awaited<ReturnType<typeof auth.require>> | undefined;
   try {
-    principal = await auth.require(request);
+    // Signing out mustn't wait on, or depend on, Headscale.
+    principal = await auth.identify(request);
   } catch {
     return redirect("/login");
   }

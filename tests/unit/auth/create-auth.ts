@@ -29,6 +29,7 @@ export function createTestAuth(
   const auth = createAuthService({
     secret: "test-secret-key-for-unit-tests",
     headscaleApiKey: options.headscaleApiKey,
+    verifyApiKey: async () => {},
     proxyAuth: options.proxyAuth,
     jwtAuth: options.jwtAuth,
     db,
