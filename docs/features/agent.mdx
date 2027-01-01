@@ -72,7 +72,8 @@ side:
 ```
 
 Headscale rejects a rule that names a tag missing from `tagOwners`, so both
-parts are needed. With a custom `host_name`, the tag follows it, as
+parts are needed. From Headscale 0.30, a saved policy also has to declare
+`tag:headplane-agent` under `tagOwners` before a new agent can register at all. With a custom `host_name`, the tag follows it, as
 `tag:<host_name>`.
 
 ## State

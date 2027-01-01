@@ -2,6 +2,7 @@
 
 ## Upgrading
 
+- From Headscale 0.30, a saved ACL policy has to declare `tag:headplane-agent` under `tagOwners`, or a newly registering agent is refused. The same applies to any tag put on an auth key.
 - Before moving Headscale to 0.30, rename `oidc.allowed_users` to `oidc.allowed_emails` and `oidc.email_verified_required` to `oidc.require_verified_email` in its config, since it refuses to start with the old names. Restart Headplane after upgrading Headscale.
 - With Headscale 0.30, Headplane also calls `/api/headscale/v0` and `/api/v2`. If `headscale.url` goes through a proxy that only forwards `/api/v1`, add both.
 - Headplane's single sign-on now applies `oidc.allowed_emails`, and refuses everyone but the owner if an `oidc.allowed_*` value isn't a list.
@@ -16,6 +17,7 @@
 
 ## Changes
 
+- The Headplane agent starts against Headscale 0.30, which refused its startup check. Auth keys that never expire show as **Never** instead of expired.
 - Headplane supports Headscale 0.30. Adding an allowed user writes `oidc.allowed_emails`, where it used to write a key that stops 0.30 from starting, and machine versions and network details still show. On the machine page, a network detail that was never reported shows as **Unknown** instead of **No**. Headplane also waits and retries when Headscale rate limits it.
 - Opening `/` now redirects to Headplane instead of showing a blank 404 page (closes [#738](https://github.com/tale/headplane/issues/738)).
 - Auth keys can be created with **Never expires**, which sets the expiry to 1,000 years (closes [#630](https://github.com/tale/headplane/issues/630)).

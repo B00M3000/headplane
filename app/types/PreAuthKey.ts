@@ -7,7 +7,9 @@ export interface PreAuthKey {
   reusable: boolean;
   ephemeral: boolean;
   used: boolean;
-  expiration: string;
+  // `null` from Headscale 0.30 for a key that never expires; older releases
+  // send Go's zero time.
+  expiration: string | null;
   createdAt: string;
   aclTags: string[];
 }
