@@ -14,7 +14,11 @@ import {
   headscaleLiveStoreContext,
   requestApiContext,
 } from "~/server/context";
-import { UNCHECKED_KEY_MESSAGE } from "~/server/headscale/api/error-client";
+import {
+  headscaleErrorMessage,
+  isDataWithApiError,
+  UNCHECKED_KEY_MESSAGE,
+} from "~/server/headscale/api/error-client";
 import { lookupHostInfo } from "~/server/headscale/host-info";
 import { nodesResource } from "~/server/headscale/live-store";
 import { isUncheckedKeyRefusal } from "~/server/web/auth";
@@ -100,9 +104,17 @@ export async function action({ request, context }: Route.ActionArgs) {
   try {
     await auth.requireCapability(request, Capabilities.read_machines);
   } catch (error) {
-    // Shown on the page, rather than replacing it with an error.
+    // Shown on the page, rather than replacing it with an error. An error status
+    // also keeps the page from reloading into the same failure.
     if (isUncheckedKeyRefusal(error)) {
       return data({ success: false, refused: UNCHECKED_KEY_MESSAGE }, { status: 503 });
+    }
+    if (isDataWithApiError(error)) {
+      const { statusCode } = error.data;
+      return data(
+        { success: false, refused: headscaleErrorMessage(error) },
+        { status: statusCode },
+      );
     }
     throw error;
   }

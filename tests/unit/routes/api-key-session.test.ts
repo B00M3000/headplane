@@ -55,12 +55,13 @@ describe.for(pages)("an API key session on %s", ([, loader, path]) => {
     expect(await session.isSignedIn()).toBe(false);
   });
 
-  test("gets no data, and stays signed in, when the key can't be checked", async () => {
-    await using session = await signedInTo(500);
+  // Headscale never answers 403 itself, but a proxy in front of it can.
+  test.for([403, 500])("gets no data, and stays signed in, on a %i", async (status) => {
+    await using session = await signedInTo(status);
 
     const result = await session.app.call(loader, path, { as: session.cookie });
 
-    expect(statusOf(result)).toBeGreaterThanOrEqual(500);
+    expect(statusOf(result)).toBeGreaterThanOrEqual(status);
     expect(await session.isSignedIn()).toBe(true);
   });
 });

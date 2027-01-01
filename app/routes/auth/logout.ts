@@ -12,13 +12,9 @@ export async function action({ request, context }: ActionFunctionArgs) {
   const oidc = context.get(oidcContext);
   const jwtAuth = context.get(jwtAuthContext);
 
-  let principal: Awaited<ReturnType<typeof auth.require>> | undefined;
-  try {
-    // Signing out mustn't wait on, or depend on, Headscale.
-    principal = await auth.identify(request);
-  } catch {
-    return redirect("/login");
-  }
+  // Signing out mustn't wait on, or depend on, Headscale. A session that has
+  // already ended leads to the same place.
+  const principal = await auth.identify(request).catch(() => undefined);
 
   // When API key is disabled, we need to explicitly redirect
   // with a logout state to prevent auto login again.

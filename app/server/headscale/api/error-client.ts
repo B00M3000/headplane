@@ -74,6 +74,14 @@ export function isDataWithApiError(error: unknown): error is { data: HeadscaleAP
   return error != null && typeof error === "object" && "data" in error && isApiError(error.data);
 }
 
+/**
+ * True when something in front of Headscale refused the key, since Headscale
+ * answers 401 itself. Only signing in again can help.
+ */
+export function isForbidden(error: { data: HeadscaleAPIError }): boolean {
+  return error.data.statusCode === 403;
+}
+
 /** Headplane's refusal of a change made with a key it couldn't check. */
 export const UNCHECKED_KEY_MESSAGE =
   "Can't reach Headscale, so nothing was changed. Try again once it's back.";

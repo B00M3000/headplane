@@ -58,6 +58,13 @@
 
 ## Fixes
 
+- On a phone, the Machines, Users and Auth keys tables show each row as a card instead of scrolling sideways. A machine's **SSH** button, which used to need a mouse, now shows there too.
+- Turning off a route on the machine a connector's page was opened by keeps the page on that connector. A machine that never connected shows **Never** as its last seen time instead of a date decades ago.
+- Open pages update when a machine's key expires. A connector could keep showing **Healthy** until something else changed.
+- An auth key created with **Never expires** shows **Never** instead of "in 999 years".
+- Signing in works again when a session cookie can't be read, or when a proxy in front of Headscale refuses the API key check. The sign-in page also keeps its message when it ends an old session.
+- With `oidc.disable_api_key_login`, signing out of a session that has already ended shows the signed-out page instead of starting single sign-on.
+- An error from Headscale during **Sync now** shows on the Agent page instead of replacing it.
 - API key sign-ins now have their key checked on every signed-in page and action.
 - Searching the machines list no longer lags or drops letters while typing. Every keystroke used to reload the list from Headscale, which was slowest on large tailnets, and added a step to the browser's history (closes [#692](https://github.com/tale/headplane/issues/692)).
 - The agent no longer crashes when Headscale sends it a machine without an address, such as one whose stored address is outside Headscale's current prefixes. It skips that machine and keeps syncing the rest (closes [#728](https://github.com/tale/headplane/issues/728)).

@@ -1,7 +1,7 @@
 import { data, redirect } from "react-router";
 
 import { appConfigContext, authContext, oidcContext } from "~/server/context";
-import { isDataWithApiError } from "~/server/headscale/api/error-client";
+import { isDataWithApiError, isForbidden } from "~/server/headscale/api/error-client";
 import { logOidcError } from "~/server/oidc/provider";
 import { createOidcStateCookie } from "~/utils/oidc-state";
 
@@ -21,7 +21,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
     // The session may be fine. The app says why its key couldn't be checked,
     // and offers signing out.
-    if (isDataWithApiError(error)) return redirect("/machines");
+    if (isDataWithApiError(error) && !isForbidden(error)) return redirect("/machines");
   }
 
   if (oidc.state !== "enabled") {

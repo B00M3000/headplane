@@ -309,9 +309,10 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
 
     const cookie = createCookie(opts.cookie.name, opts.cookie);
 
-    const raw = (await cookie.parse(cookieHeader)) as string | null;
-    if (!raw) {
-      throw new SessionError("Session cookie is empty");
+    // Anything but a string is a cookie React Router couldn't decode.
+    const raw: unknown = await cookie.parse(cookieHeader);
+    if (typeof raw !== "string" || !raw) {
+      throw new SessionError("Session cookie is empty or unreadable");
     }
 
     const dotIndex = raw.lastIndexOf(".");
