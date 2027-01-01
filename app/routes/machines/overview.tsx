@@ -24,6 +24,7 @@ import {
   headscaleLiveStoreContext,
   requestApiContext,
 } from "~/server/context";
+import { lookupHostInfo } from "~/server/headscale/host-info";
 import { nodesResource, usersResource } from "~/server/headscale/live-store";
 import { latestTailscaleVersion } from "~/server/tailscale-release";
 import { Capabilities } from "~/server/web/roles";
@@ -68,7 +69,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 
   const agents = agentsFeature.state === "enabled" ? agentsFeature.value : undefined;
   const [statsResult, policyResult] = await Promise.allSettled([
-    agents?.lookup(nodes.map((node) => node.nodeKey)),
+    agents &&
+      lookupHostInfo(
+        nodes.map((node) => node.nodeKey),
+        agents,
+        headscaleLiveStore,
+        api,
+      ),
     api.policy.get(),
   ]);
   const stats = statsResult.status === "fulfilled" ? statsResult.value : undefined;

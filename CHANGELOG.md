@@ -2,6 +2,8 @@
 
 ## Upgrading
 
+- With Headscale 0.30, Headplane also calls `/api/headscale/v0` and `/api/v2`. If `headscale.url` goes through a proxy that only forwards `/api/v1`, add both.
+- Headplane's single sign-on now applies `oidc.allowed_emails`, and refuses everyone but the owner if an `oidc.allowed_*` value isn't a list.
 - DNS records are only read from and written to the file in Headscale's `dns.extra_records_path`. Records listed inline under `dns.extra_records` show as read-only, so move them into the file to keep editing them.
 - The `proc` and `kubernetes` integrations now restart Headscale instead of reloading it, so Headscale needs a supervisor that brings it back: systemd with `Restart=always`, which Headscale's own unit and the NixOS module already set, or the kubelet.
 - Enabling more than one integration now turns them all off, with an error in the log. Keep one.
@@ -13,6 +15,7 @@
 
 ## Changes
 
+- Headplane supports Headscale 0.30. Adding an allowed user writes `oidc.allowed_emails`, where it used to write a key that stops 0.30 from starting, and machine versions and network details still show. On the machine page, a network detail that was never reported shows as **Unknown** instead of **No**. Headplane also waits and retries when Headscale rate limits it.
 - Opening `/` now redirects to Headplane instead of showing a blank 404 page (closes [#738](https://github.com/tale/headplane/issues/738)).
 - Auth keys can be created with **Never expires**, which sets the expiry to 1,000 years (closes [#630](https://github.com/tale/headplane/issues/630)).
 - The **Machines** page's Tag filter has a **(no tag)** option that lists the machines without a tag (closes [#739](https://github.com/tale/headplane/issues/739)).

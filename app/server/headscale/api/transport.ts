@@ -2,7 +2,7 @@
 //
 // Internal HTTP transport for talking to a Headscale server. Owns
 // the Undici agent (and any custom CA), the base URL, error
-// translation, and the distinction between authenticated `/api/v1`
+// translation, and the distinction between authenticated `/api`
 // calls and unauthenticated public endpoints (`/version`, `/health`).
 //
 // This module is intentionally not exported from the package; all
@@ -10,6 +10,7 @@
 // `./index.ts`, never the transport directly.
 
 import { readFile } from "node:fs/promises";
+import { setTimeout } from "node:timers/promises";
 
 import { data } from "react-router";
 import { Agent, type Dispatcher, request } from "undici";
@@ -22,7 +23,7 @@ import { type HeadscaleAPIError, isApiError } from "./error-client";
 export interface TransportRequest {
   method: "GET" | "POST" | "PUT" | "DELETE" | "PATCH";
   /** API path without the `/api/` prefix (e.g. `v1/node`). */
-  path: `v1/${string}`;
+  path: `v1/${string}` | `v2/${string}` | `headscale/v0/${string}`;
   apiKey: string;
   /** JSON request body for non-GET/DELETE requests. */
   body?: Record<string, unknown>;
@@ -55,6 +56,18 @@ export interface Transport {
 export interface TransportOptions {
   url: string;
   certPath?: string;
+}
+
+// Headscale 0.30 allows 100 API requests in 10 seconds per client address, and
+// every Headplane user shares the server's. A refused request never ran, so
+// any method is safe to send again.
+const MAX_RATE_LIMIT_RETRIES = 2;
+const MAX_RETRY_AFTER_SECONDS = 10;
+
+// Undefined when the wait is unknown or longer than a page should hang.
+function retryDelayMs(header: string | string[] | undefined): number | undefined {
+  const seconds = typeof header === "string" && header !== "" ? Number(header) : Number.NaN;
+  return seconds >= 0 && seconds <= MAX_RETRY_AFTER_SECONDS ? seconds * 1000 : undefined;
 }
 
 export async function createTransport(opts: TransportOptions): Promise<Transport> {
@@ -106,7 +119,17 @@ export async function createTransport(opts: TransportOptions): Promise<Transport
         options.headers = { ...options.headers, "Content-Type": "application/json" };
       }
 
-      const res = await rawRequest(url, options);
+      let res = await rawRequest(url, options);
+      for (let retry = 0; res.statusCode === 429 && retry < MAX_RATE_LIMIT_RETRIES; retry++) {
+        const delay = retryDelayMs(res.headers["retry-after"]);
+        if (delay === undefined) break;
+
+        log.warn("api", "Headscale rate limited %s %s, retrying in %dms", method, path, delay);
+        await res.body.dump();
+        await setTimeout(delay);
+        res = await rawRequest(url, options);
+      }
+
       if (res.statusCode >= 400) {
         log.debug("api", "%s %s failed with status %d", method, path, res.statusCode);
         const rawData = await res.body.text();

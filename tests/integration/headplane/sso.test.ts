@@ -7,7 +7,7 @@ import { loader as home } from "~/routes/home";
 import { userAction } from "~/routes/users/user-actions";
 import { isUserPrincipal } from "~/server/web/auth";
 
-import { HEADPLANE_URL, HEADSCALE_OIDC, startTailnetDex } from "../../harness/dex";
+import { HEADPLANE_URL, headscaleOidc, startTailnetDex } from "../../harness/dex";
 import { createTailnet, type Tailnet } from "../../harness/tailnet";
 import { testedVersions } from "../../harness/versions";
 import { waitFor } from "../../harness/wait";
@@ -20,7 +20,7 @@ describe.for(testedVersions())("single sign-on with Headscale %s", (version) => 
   let owner: string;
 
   beforeAll(async () => {
-    tailnet = await createTailnet({ version, headscaleConfig: HEADSCALE_OIDC });
+    tailnet = await createTailnet({ version, headscaleConfig: headscaleOidc(version) });
     dex = await startTailnetDex(tailnet);
     app = await headplane();
     owner = (await app.signIn("owner")).cookie;

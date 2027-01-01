@@ -5,7 +5,10 @@ export interface SignInRestrictions {
   allowedDomains: string[];
   allowedGroups: string[];
   allowedUsers: string[];
-  // Headscale 0.28+ with oidc.email_verified_required.
+  allowedEmails: string[];
+  // `allowed_*` keys Headplane can't read, which refuse every sign-in.
+  malformedKeys: string[];
+  // Headscale 0.28+ with oidc.require_verified_email.
   requireVerifiedEmail: boolean;
 }
 
@@ -19,7 +22,9 @@ export function hasRestrictions(restrictions: SignInRestrictions): boolean {
   return (
     restrictions.allowedDomains.length > 0 ||
     restrictions.allowedGroups.length > 0 ||
-    restrictions.allowedUsers.length > 0
+    restrictions.allowedUsers.length > 0 ||
+    restrictions.allowedEmails.length > 0 ||
+    restrictions.malformedKeys.length > 0
   );
 }
 
@@ -28,14 +33,20 @@ export function signInRefusal(
   restrictions: SignInRestrictions,
   claims: RestrictionClaims,
 ): string | undefined {
-  const { allowedDomains, allowedGroups, allowedUsers } = restrictions;
+  const { allowedDomains, allowedGroups, allowedUsers, allowedEmails, malformedKeys } =
+    restrictions;
+  if (malformedKeys.length > 0) {
+    return `oidc.${malformedKeys[0]} isn't a list of strings`;
+  }
+
   if (allowedGroups.length > 0 && !claims.groups.some((group) => allowedGroups.includes(group))) {
     return "not in any of oidc.allowed_groups";
   }
 
-  const hasEmailChecks = allowedDomains.length > 0 || allowedUsers.length > 0;
+  const hasEmailChecks =
+    allowedDomains.length > 0 || allowedUsers.length > 0 || allowedEmails.length > 0;
   if (hasEmailChecks && restrictions.requireVerifiedEmail && !claims.emailVerified) {
-    return "email isn't verified and oidc.email_verified_required is on";
+    return "email isn't verified and Headscale requires verified emails";
   }
 
   const email = claims.email ?? "";
@@ -46,6 +57,10 @@ export function signInRefusal(
 
   if (allowedUsers.length > 0 && !allowedUsers.includes(email)) {
     return "email isn't in oidc.allowed_users";
+  }
+
+  if (allowedEmails.length > 0 && !allowedEmails.includes(email)) {
+    return "email isn't in oidc.allowed_emails";
   }
 }
 

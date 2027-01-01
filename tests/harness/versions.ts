@@ -1,6 +1,6 @@
 // The newest patch of every Headscale minor Headplane supports. CI runs one
 // job per version, listed in .github/workflows/build.yaml.
-export const HEADSCALE_VERSIONS = ["0.27.1", "0.28.0", "0.29.8"] as const;
+export const HEADSCALE_VERSIONS = ["0.27.1", "0.28.0", "0.29.8", "0.30.0-beta.1"] as const;
 export type HeadscaleVersion = (typeof HEADSCALE_VERSIONS)[number];
 export const LATEST_HEADSCALE = HEADSCALE_VERSIONS[HEADSCALE_VERSIONS.length - 1];
 

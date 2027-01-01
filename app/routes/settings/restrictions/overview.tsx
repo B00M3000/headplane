@@ -30,7 +30,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     settings: {
       domains: [...new Set(oidc.allowedDomains)],
       groups: [...new Set(oidc.allowedGroups)],
-      users: [...new Set(oidc.allowedUsers)],
+      users: [...new Set([...oidc.allowedUsers, ...oidc.allowedEmails])],
     },
     writable: headscaleConfig.writable(),
     isAutoApplied: context.get(integrationContext) !== undefined,

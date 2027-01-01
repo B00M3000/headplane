@@ -311,7 +311,9 @@ export async function takeScreenshots(version: HeadscaleVersion, port: number) {
       // For the sign-in restrictions page. Headscale can't reach Dex on the
       // host's localhost, so it starts without it.
       oidc: {
-        only_start_if_oidc_is_available: false,
+        ...(version.startsWith("0.30.")
+          ? { require_provider_at_startup: false }
+          : { only_start_if_oidc_is_available: false }),
         issuer: dex.issuer,
         client_id: "headscale",
         client_secret: "headscale-secret",

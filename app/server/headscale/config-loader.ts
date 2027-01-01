@@ -27,9 +27,18 @@ interface OIDCConfigView {
   issuer: string;
   allowedDomains: string[];
   allowedGroups: string[];
+  // `oidc.allowed_users` before Headscale 0.30, `oidc.allowed_emails` since.
   allowedUsers: string[];
+  allowedEmails: string[];
+  // Which of those two keys the file has.
+  userListKeys: UserListKey[];
+  // `allowed_*` keys whose value isn't a list of strings.
+  malformedKeys: AllowedKey[];
   emailVerifiedRequired: boolean;
 }
+
+export type UserListKey = "allowed_users" | "allowed_emails";
+export type AllowedKey = UserListKey | "allowed_domains" | "allowed_groups";
 
 interface ParsedDNSConfig {
   magic_dns: boolean;
@@ -109,10 +118,13 @@ const headscaleConfigSchema = v.fallback(
 );
 const oidcConfigSchema = v.object({
   issuer: v.string(),
-  allowed_domains: v.optional(v.fallback(stringArraySchema, []), []),
-  allowed_groups: v.optional(v.fallback(stringArraySchema, []), []),
-  allowed_users: v.optional(v.fallback(stringArraySchema, []), []),
-  email_verified_required: v.optional(v.fallback(goBooleanSchema, true), true),
+  allowed_domains: v.optional(v.unknown()),
+  allowed_groups: v.optional(v.unknown()),
+  allowed_users: v.optional(v.unknown()),
+  allowed_emails: v.optional(v.unknown()),
+  // Renamed to `require_verified_email` in Headscale 0.30.
+  email_verified_required: v.optional(v.fallback(goBooleanSchema, true)),
+  require_verified_email: v.optional(v.fallback(goBooleanSchema, true)),
 });
 const rawOIDCConfigSchema = v.fallback(
   v.object({
@@ -216,12 +228,32 @@ function getOIDCConfig(config: HeadscaleConfigState): OIDCConfigView | undefined
   const oidc = v.safeParse(oidcConfigSchema, v.parse(rawOIDCConfigSchema, config.config).oidc);
   if (!oidc.success) return;
 
+  const fields = oidc.output;
+  const malformedKeys: AllowedKey[] = [];
+  function list(key: AllowedKey): string[] {
+    // A key with no value is an empty list to Headscale too.
+    const value = fields[key] ?? [];
+    const parsed = v.safeParse(stringArraySchema, value);
+    if (parsed.success) return parsed.output;
+
+    malformedKeys.push(key);
+    return [];
+  }
+
+  const { email_verified_required: oldFlag, require_verified_email: newFlag } = fields;
   return {
-    issuer: oidc.output.issuer,
-    allowedDomains: oidc.output.allowed_domains,
-    allowedGroups: oidc.output.allowed_groups,
-    allowedUsers: oidc.output.allowed_users,
-    emailVerifiedRequired: oidc.output.email_verified_required,
+    issuer: fields.issuer,
+    allowedDomains: list("allowed_domains"),
+    allowedGroups: list("allowed_groups"),
+    allowedUsers: list("allowed_users"),
+    allowedEmails: list("allowed_emails"),
+    userListKeys: (["allowed_users", "allowed_emails"] as const).filter(
+      (key) => fields[key] !== undefined,
+    ),
+    malformedKeys,
+    // Required unless the file only turns it off.
+    emailVerifiedRequired:
+      oldFlag === undefined && newFlag === undefined ? true : oldFlag === true || newFlag === true,
   };
 }
 

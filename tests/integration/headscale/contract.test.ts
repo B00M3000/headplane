@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 import type { HeadscaleClient } from "~/server/headscale/api";
 import { headscaleErrorMessage } from "~/server/headscale/api/error-client";
@@ -42,6 +42,7 @@ for (const version of testedVersions()) {
   const hasStableKeyIds = gte(version, "0.28.0");
   const canDisableExpiry = gte(version, "0.29.0");
   const acceptsGrants = gte(version, "0.29.0");
+  const isZeroThirty = gte(version, "0.30.0");
 
   // Tests use unique names so they can share one tailnet and run at once.
   describe.concurrent(`Headscale ${version} contract`, () => {
@@ -69,6 +70,8 @@ for (const version of testedVersions()) {
         keyExpiryCanBeDisabled: canDisableExpiry,
         policySupportsGrants: acceptsGrants,
         signInCanRequireVerifiedEmail: hasStableKeyIds,
+        oidcUsesAllowedEmails: isZeroThirty,
+        hasHostDetailsApi: isZeroThirty,
       });
     });
 
@@ -304,6 +307,18 @@ for (const version of testedVersions()) {
           "10.0.0.0/24",
           "::/0",
         ]);
+      });
+
+      test.runIf(isZeroThirty)("host details the agent can't see come from the API", async () => {
+        const name = unique("details");
+        const { id } = await tailnet.node({ name, user: (await tailnet.user(unique("d"))).name });
+        const { nodeKey } = await api.nodes.get(id);
+
+        await vi.waitFor(async () => {
+          const details = (await api.nodes.hostDetails!())[nodeKey];
+          expect(details).toMatchObject({ OS: "linux", NetInfo: { WorkingUDP: true } });
+          expect(details.IPNVersion).toMatch(/^\d+\.\d+\.\d+/);
+        });
       });
 
       test("a node joined with a tagged key is owned by its tags", async () => {

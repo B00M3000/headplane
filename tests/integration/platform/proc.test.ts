@@ -79,7 +79,7 @@ describe("ProcIntegration", () => {
     );
 
     const configPath = join(tmpDir, "config.yaml");
-    await writeFile(configPath, stringify(headscaleConfig()));
+    await writeFile(configPath, stringify(headscaleConfig(LATEST_HEADSCALE)));
     const image = await tc.GenericContainer.fromDockerfile(tmpDir).build();
 
     container = await image

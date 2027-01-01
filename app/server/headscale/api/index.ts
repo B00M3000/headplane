@@ -73,6 +73,7 @@ export async function createHeadscale(opts: CreateHeadscaleOptions): Promise<Hea
   let detected = false;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
+  const verifiedKeys = new Map<string, number>();
 
   function settle(parsed: ServerVersion) {
     version = parsed;
@@ -150,7 +151,7 @@ export async function createHeadscale(opts: CreateHeadscaleOptions): Promise<Hea
         users: makeUserApi(transport, capabilities, apiKey),
         policy: makePolicyApi(transport, capabilities, apiKey),
         preAuthKeys: makePreAuthKeyApi(transport, capabilities, apiKey),
-        apiKeys: makeApiKeyApi(transport, capabilities, apiKey),
+        apiKeys: makeApiKeyApi(transport, capabilities, apiKey, verifiedKeys),
         auth: makeAuthApi(transport, capabilities, apiKey),
       };
     },

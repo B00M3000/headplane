@@ -66,7 +66,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     const isHealthy = await headscale.health();
     if (isHealthy) {
       try {
-        await api.apiKeys.list();
+        await api.apiKeys.verify();
       } catch (error) {
         if (isDataUnauthorizedError(error)) {
           const displayName = isUserPrincipal(principal)

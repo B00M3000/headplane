@@ -88,6 +88,10 @@ export function headscaleErrorMessage(error: unknown): string | undefined {
   }
 
   const { data, rawData, statusCode } = error.data;
+  if (statusCode === 429) {
+    return "Headscale is getting too many requests. Wait a few seconds and try again.";
+  }
+
   const message =
     data != null && typeof data.message === "string" && data.message.length > 0
       ? data.message

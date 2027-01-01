@@ -12,6 +12,8 @@ const none: SignInRestrictions = {
   allowedDomains: [],
   allowedGroups: [],
   allowedUsers: [],
+  allowedEmails: [],
+  malformedKeys: [],
   requireVerifiedEmail: true,
 };
 
@@ -46,6 +48,18 @@ describe("sign-in restrictions", () => {
     expect(allowed(users, {})).toBe(true);
     expect(allowed(users, { email: "Alice@example.com" })).toBe(false);
     expect(allowed(users, { email: undefined })).toBe(false);
+  });
+
+  test("the 0.30 email list restricts like the old user list", () => {
+    const emails = { allowedEmails: ["alice@example.com"] };
+
+    expect(allowed(emails, {})).toBe(true);
+    expect(allowed(emails, { email: "mallory@example.com" })).toBe(false);
+    expect(allowed(emails, { emailVerified: false })).toBe(false);
+  });
+
+  test("a list Headplane can't read refuses everyone", () => {
+    expect(allowed({ malformedKeys: ["allowed_emails"] }, {})).toBe(false);
   });
 
   test("groups need one exact match, and no claim means no groups", () => {

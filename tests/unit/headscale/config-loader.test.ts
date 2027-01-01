@@ -200,7 +200,36 @@ describe("Headscale config loader", () => {
       allowedDomains: [],
       allowedGroups: [],
       allowedUsers: [],
+      allowedEmails: [],
+      userListKeys: [],
+      malformedKeys: [],
       emailVerifiedRequired: true,
+    });
+  });
+
+  async function loadOIDC(...lines: string[]) {
+    const path = join(dir, "config.yaml");
+    const oidc = ["issuer: https://issuer.example.com", ...lines].map((line) => `  ${line}`);
+    await writeFile(path, ["oidc:", ...oidc].join("\n"));
+    return (await loadHeadscaleConfig(path)).getOIDCConfig();
+  }
+
+  test("reads the OIDC settings Headscale 0.30 renamed", async () => {
+    expect(
+      await loadOIDC("allowed_emails: [alice@example.com]", "require_verified_email: false"),
+    ).toMatchObject({
+      allowedEmails: ["alice@example.com"],
+      userListKeys: ["allowed_emails"],
+      emailVerifiedRequired: false,
+    });
+  });
+
+  test("flags a restriction that isn't a list, but not one left empty", async () => {
+    expect(
+      await loadOIDC("allowed_users:", "allowed_emails: alice@example.com", "allowed_groups: [1]"),
+    ).toMatchObject({
+      userListKeys: ["allowed_users", "allowed_emails"],
+      malformedKeys: ["allowed_groups", "allowed_emails"],
     });
   });
 

@@ -46,6 +46,12 @@ export const usersResource = defineResource("users", {
   fetch: (api) => api.users.list(),
 });
 
+// Empty on Headscale releases where the agent gets these itself.
+export const hostDetailsResource = defineResource("hostDetails", {
+  pollInterval: 15_000,
+  fetch: async (api) => (await api.nodes.hostDetails?.()) ?? {},
+});
+
 interface Snapshot<T> {
   data: T;
   version: string;

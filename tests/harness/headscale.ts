@@ -16,22 +16,38 @@ const CERT_DIR = join(tmpdir(), "headplane-harness-tls");
 
 export type StartedHeadscale = Awaited<ReturnType<typeof startHeadscale>>;
 
-export function headscaleConfig(overrides: Record<string, unknown> = {}) {
+// Headscale 0.30 renamed many keys and exits on the old names.
+function usesRenamedKeys(version: HeadscaleVersion) {
+  const [major, minor] = version.split(".").map(Number);
+  return major > 0 || minor >= 30;
+}
+
+export function headscaleConfig(
+  version: HeadscaleVersion,
+  overrides: Record<string, unknown> = {},
+) {
+  const renamed = usesRenamedKeys(version);
   return {
     server_url: `http://${ALIAS}:8080`,
     listen_addr: "0.0.0.0:8080",
     metrics_listen_addr: "127.0.0.1:9090",
-    grpc_listen_addr: "127.0.0.1:50443",
+    ...(!renamed && { grpc_listen_addr: "127.0.0.1:50443" }),
     noise: { private_key_path: "/var/lib/headscale/noise_private.key" },
     prefixes: { v4: "100.64.0.0/10", v6: "fd7a:115c:a1e0::/48", allocation: "sequential" },
     derp: {
       server: { enabled: false },
       urls: ["https://controlplane.tailscale.com/derpmap/default"],
       paths: [],
-      auto_update_enabled: false,
+      ...(!renamed && { auto_update_enabled: false }),
     },
-    disable_check_updates: true,
-    ephemeral_node_inactivity_timeout: "30m",
+    ...(renamed
+      ? {
+          check_updates: false,
+          node: { ephemeral: { inactivity_timeout: "30m" } },
+          // Every test shares one client address, well past the default.
+          api: { rate_limit: { requests: 0 } },
+        }
+      : { disable_check_updates: true, ephemeral_node_inactivity_timeout: "30m" }),
     database: {
       type: "sqlite",
       sqlite: { path: "/var/lib/headscale/db.sqlite", write_ahead_log: true },
@@ -131,12 +147,15 @@ export async function startHeadscale(options: {
   const tls = options.tls ? await certificate() : undefined;
   // Tailnets relay through Headscale's own DERP server rather than
   // Tailscale's, which browser clients reach over WebSockets.
+  const renamed = usesRenamedKeys(options.version);
+  const tlsFiles = { cert: "/etc/headscale/tls.crt", key: "/etc/headscale/tls.key" };
   const listen = tls
     ? {
         server_url: `https://${ALIAS}`,
         listen_addr: "0.0.0.0:443",
-        tls_cert_path: "/etc/headscale/tls.crt",
-        tls_key_path: "/etc/headscale/tls.key",
+        ...(renamed
+          ? { tls: { cert_path: tlsFiles.cert, key_path: tlsFiles.key } }
+          : { tls_cert_path: tlsFiles.cert, tls_key_path: tlsFiles.key }),
         derp: {
           server: {
             enabled: true,
@@ -145,11 +164,13 @@ export async function startHeadscale(options: {
             region_name: "Headscale",
             stun_listen_addr: "0.0.0.0:3478",
             private_key_path: "/var/lib/headscale/derp_server_private.key",
-            automatically_add_embedded_derp_region: true,
+            ...(renamed
+              ? { add_region_to_map: true }
+              : { automatically_add_embedded_derp_region: true }),
           },
           urls: [],
           paths: [],
-          auto_update_enabled: false,
+          ...(!renamed && { auto_update_enabled: false }),
         },
       }
     : {};
@@ -164,7 +185,7 @@ export async function startHeadscale(options: {
   }
 
   // Headplane only edits DNS records kept in their own file.
-  const config = headscaleConfig({
+  const config = headscaleConfig(options.version, {
     ...listen,
     ...(options.policyFile !== undefined && {
       policy: { mode: "file", path: "/etc/headscale/policy.json" },
@@ -217,12 +238,14 @@ export async function startHeadscale(options: {
   const { port, container } = await startOnFreePort();
 
   async function createApiKey() {
-    const result = await container.exec(["headscale", "apikeys", "create", "-o", "json"]);
+    const command = renamed ? ["api", "keys"] : ["apikeys"];
+    const result = await container.exec(["headscale", ...command, "create", "-o", "json"]);
     if (result.exitCode !== 0) {
-      throw new Error(`headscale apikeys create failed:\n${result.output}`);
+      throw new Error(`headscale ${command.join(" ")} create failed:\n${result.output}`);
     }
 
-    return JSON.parse(result.stdout) as string;
+    const created = JSON.parse(result.stdout) as string | { key: string };
+    return typeof created === "string" ? created : created.key;
   }
 
   return {
