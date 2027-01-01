@@ -1,7 +1,7 @@
 import Chip from "~/components/chip";
 import { TableCell } from "~/components/table";
 import type { PreAuthKey, User } from "~/types";
-import { isNoExpiry } from "~/utils/node-info";
+import { isKeyWithoutExpiry } from "~/utils/node-info";
 import { formatTimeDelta, formatTimeUntil } from "~/utils/time";
 import { getUserDisplayName } from "~/utils/user";
 
@@ -14,7 +14,7 @@ interface Props {
 
 export default function AuthKeyRow({ authKey, user }: Props) {
   const createdAt = new Date(authKey.createdAt);
-  const expiration = isNoExpiry(authKey.expiration) ? undefined : new Date(authKey.expiration!);
+  const expiration = isKeyWithoutExpiry(authKey) ? undefined : new Date(authKey.expiration!);
   const isPastExpiry = authKey.expired;
   const isSpent = authKey.used && !authKey.reusable;
 
@@ -32,11 +32,12 @@ export default function AuthKeyRow({ authKey, user }: Props) {
           {authKey.ephemeral && <Chip text="Ephemeral" />}
         </div>
       </TableCell>
-      <TableCell>
+      <TableCell label="User">
         {user ? getUserDisplayName(user) : <span className="text-muted">Tags only</span>}
       </TableCell>
       <TableCell
         className={isPastExpiry ? "text-muted whitespace-nowrap" : "whitespace-nowrap"}
+        label="Expires"
         suppressHydrationWarning
         title={expiration?.toLocaleString()}
       >
@@ -48,6 +49,7 @@ export default function AuthKeyRow({ authKey, user }: Props) {
       </TableCell>
       <TableCell
         className="text-muted whitespace-nowrap"
+        label="Created"
         suppressHydrationWarning
         title={createdAt.toLocaleString()}
       >

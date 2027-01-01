@@ -269,7 +269,7 @@ export default function Page({
               No keys match these filters.
             </p>
           ) : (
-            <Table>
+            <Table stacked>
               <thead>
                 <tr>
                   <TableHeader>Key</TableHeader>

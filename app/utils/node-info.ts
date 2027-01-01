@@ -1,4 +1,4 @@
-import { HostInfo, Machine } from "~/types";
+import { HostInfo, Machine, PreAuthKey } from "~/types";
 
 export interface PopulatedNode extends Machine {
   routes: string[];
@@ -15,6 +15,16 @@ export interface PopulatedNode extends Machine {
 const GO_ZERO_TIMES = new Set(["0001-01-01 00:00:00", "0001-01-01T00:00:00Z"]);
 export function isNoExpiry(expiry: string | null | undefined): boolean {
   return expiry == null || GO_ZERO_TIMES.has(expiry);
+}
+
+// What "Never expires" saves for an auth key.
+export const NEVER_EXPIRES_DAYS = 365_000;
+export function isKeyWithoutExpiry(key: Pick<PreAuthKey, "createdAt" | "expiration">): boolean {
+  if (isNoExpiry(key.expiration)) return true;
+
+  // A day short, since clocks and daylight saving time differ a little.
+  const lifetime = Date.parse(key.expiration!) - Date.parse(key.createdAt);
+  return lifetime >= (NEVER_EXPIRES_DAYS - 1) * 86_400_000;
 }
 
 export function mapNodes(
