@@ -93,18 +93,29 @@ export const restrictionAction = createAction({
       }
     }
 
-    return { principal, current, save };
+    // Adding to a list Headscale ignores would look like it restricted sign-in.
+    async function requireReadsAllowedEmails() {
+      await headscale.refreshVersion();
+      if (!headscale.version.unknown && !headscale.capabilities.oidcUsesAllowedEmails) {
+        throw new ActionError(
+          "This Headscale version ignores oidc.allowed_emails. Rename it to oidc.allowed_users in the Headscale configuration first.",
+        );
+      }
+    }
+
+    return { principal, current, requireReadsAllowedEmails, save };
   },
   intents: {
     add: {
       fields: { type: v.picklist(restrictionTypes), value: v.string() },
-      async handler(input, { current, save }) {
+      async handler(input, { current, requireReadsAllowedEmails, save }) {
         const value = parseValues(restrictionValue[input.type], input.value);
         if (!value.ok) {
           return invalid({ value: value.errors.form });
         }
 
         const { key, values } = await current(input.type);
+        if (key === "allowed_emails") await requireReadsAllowedEmails();
         if (values.includes(value.data)) {
           return invalid({ value: `This ${input.type} is already in the list.` });
         }

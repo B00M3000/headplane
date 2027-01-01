@@ -90,7 +90,7 @@ On Headscale 0.28 and newer, `oidc.require_verified_email`
 (`oidc.email_verified_required` before 0.30, on by default) also refuses an
 email the provider hasn't marked verified when domains or emails are set.
 
-Adding the first email writes the key your Headscale version reads. A key that's
+Adding the first email writes the key that the running Headscale version reads. A key that's
 already in the file is kept, so when upgrading Headscale to 0.30, rename
 `allowed_users` to `allowed_emails` yourself while Headscale is stopped, then
 start the new version. Releases before 0.30 ignore `allowed_emails`, so

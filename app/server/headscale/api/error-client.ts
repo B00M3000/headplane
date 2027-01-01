@@ -77,7 +77,12 @@ export function isDataWithApiError(error: unknown): error is { data: HeadscaleAP
 /** True when Headscale couldn't answer, as opposed to refusing the request. */
 export function isHeadscaleUnavailable(error: unknown): boolean {
   if (error == null || typeof error !== "object" || !("data" in error)) return false;
-  return isConnectionError(error.data) || (isApiError(error.data) && error.data.statusCode >= 500);
+  // Only what a proxy answers for a server it can't reach. A 500 may be
+  // Headscale failing to accept the key.
+  return (
+    isConnectionError(error.data) ||
+    (isApiError(error.data) && [502, 503, 504].includes(error.data.statusCode))
+  );
 }
 
 export function headscaleErrorMessage(error: unknown): string | undefined {

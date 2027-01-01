@@ -100,6 +100,16 @@ describe("adding an allowed user", () => {
     expect(config).not.toContain("allowed_");
   });
 
+  test("is refused when Headscale would ignore the key in the file", async () => {
+    const headscale = await versionServer("v0.29.8");
+
+    const { status, config } = await addUserAt(headscale.url, ["allowed_emails: []"]);
+    await headscale.close();
+
+    expect(status).toBe(400);
+    expect(config).not.toContain("bob@example.com");
+  });
+
   test("is refused when Headscale stops answering after its version was read", async () => {
     const headscale = await versionServer("v0.29.8");
 
