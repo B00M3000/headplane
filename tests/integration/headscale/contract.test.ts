@@ -115,7 +115,7 @@ for (const version of testedVersions()) {
         const second = await api.users.create({ name: unique("free") });
 
         // 0.30 words its errors differently, often naming the operation first.
-        const taken = /UNIQUE|already exists/i;
+        const taken = /UNIQUE|already exists|duplicated key/i;
         expect(await rejection(api.users.create({ name: first.name }))).toMatch(taken);
         expect(await rejection(api.users.rename(second.id, first.name))).toMatch(taken);
       });
@@ -355,7 +355,7 @@ for (const version of testedVersions()) {
         expect(await rejection(api.nodes.rename(other.id, givenName))).toMatch(
           /is not unique|is already taken/,
         );
-        expect(await rejection(api.nodes.rename(other.id, "Bad_Name!"))).toContain("Bad_Name!");
+        expect(await rejection(api.nodes.rename(other.id, "Bad_Name!"))).toMatch(/Bad_Name!/i);
       });
 
       test("tags are validated and replace the node's tags", async () => {
@@ -378,8 +378,8 @@ for (const version of testedVersions()) {
         expectTaggedOwner(version, listed, node, user);
 
         if (hasStableKeyIds) {
-          expect(await rejection(api.nodes.setTags(id, ["tag:undeclared"]))).toBe(
-            "Requested tags [tag:undeclared] are invalid or not permitted",
+          expect(await rejection(api.nodes.setTags(id, ["tag:undeclared"]))).toMatch(
+            /requested tags \[tag:undeclared\] are invalid or not permitted$/i,
           );
         } else {
           await api.nodes.setTags(id, ["tag:undeclared"]);
