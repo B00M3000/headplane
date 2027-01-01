@@ -4,6 +4,8 @@ import type { AddressInfo } from "node:net";
 
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
+import { authSessions } from "~/server/db/schema";
+
 import { createTestApp, type TestApp } from "../../support/app";
 import { label, type RouteEntry, routeHandlers } from "../../support/routes";
 import { tempFile } from "../../support/temp";
@@ -95,6 +97,36 @@ describe("a session whose API key Headscale refuses", () => {
     );
     expect(await readFile(configPath, "utf-8")).toBe(headscaleYaml);
   }
+
+  // Hovering a link prefetches its data. Signing out then would leave the click
+  // that follows with no session, which fails instead of going to sign-in.
+  test("is refused, but not yet signed out, when a link is only prefetched", async () => {
+    const { cookie } = await app.signInWithApiKey();
+    const result = (await app.call(guardedLoaders[0].module.loader!, guardedLoaders[0].path, {
+      as: cookie,
+      headers: { "Sec-Purpose": "prefetch" },
+      params: { id: "1" },
+    })) as Response;
+
+    expect(result.headers.get("Location")).toBe("/login");
+    expect(result.headers.get("Set-Cookie")).toBeNull();
+    expect(await app.ctx.db.select().from(authSessions)).toContainEqual(
+      expect.objectContaining({ kind: "api_key" }),
+    );
+  });
+
+  // Loaders for one page share a request, and React Router adds the base path
+  // to each redirect it's handed.
+  test("gives each loader on a request its own redirect", async () => {
+    const { cookie } = await app.signInWithApiKey();
+    const request = app.request("/dns", { as: cookie });
+    const refusal = () => app.ctx.auth.require(request).catch((error: Response) => error);
+
+    const [first, second] = (await Promise.all([refusal(), refusal()])) as Response[];
+    first.headers.set("Location", "/admin/login");
+
+    expect(second.headers.get("Location")).toBe("/login");
+  });
 
   test.for(guardedLoaders.map((entry) => [label(entry), entry] as const))(
     "is signed out by the %s loader",

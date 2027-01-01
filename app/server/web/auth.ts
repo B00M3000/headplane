@@ -550,6 +550,12 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
       await opts.verifyApiKey(principal.apiKey);
     } catch (error) {
       if (isDataUnauthorizedError(error)) {
+        // A link prefetch on hover mustn't sign out, or the click that follows
+        // finds no session and fails instead of going to sign-in.
+        if (request.headers.get("sec-purpose")?.startsWith("prefetch")) {
+          throw redirect("/login");
+        }
+
         log.warn("auth", "Logging out %s due to expired API key", principal.displayName);
         throw redirect("/login", {
           headers: { "Set-Cookie": await destroySession(request) },
@@ -564,14 +570,17 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
   }
 
   function require(request: Request): Promise<Principal> {
-    const cached = requestCache.get(request);
-    if (cached) {
-      return cached;
+    let promise = requestCache.get(request);
+    if (!promise) {
+      promise = resolve(request);
+      requestCache.set(request, promise);
     }
 
-    const promise = resolve(request);
-    requestCache.set(request, promise);
-    return promise;
+    // React Router rewrites the redirect it's handed, and loaders on one request
+    // share this result, so each needs its own copy.
+    return promise.catch((error) => {
+      throw error instanceof Response ? error.clone() : error;
+    });
   }
 
   async function requireCapability(
