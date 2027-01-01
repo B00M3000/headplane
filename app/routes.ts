@@ -29,6 +29,11 @@ export default [
       route("/:id", "routes/machines/machine.tsx"),
     ]),
 
+    ...prefix("/connectors", [
+      index("routes/connectors/overview.tsx"),
+      route("/:id", "routes/connectors/connector.tsx"),
+    ]),
+
     route("/users", "routes/users/overview.tsx"),
     route("/acls", "routes/acls/overview.tsx"),
     route("/dns", "routes/dns/overview.tsx"),
