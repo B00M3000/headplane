@@ -3,13 +3,14 @@ import { isIP } from "node:net";
 
 import { eq, lt, sql } from "drizzle-orm";
 import { NodeSQLiteDatabase } from "drizzle-orm/node-sqlite";
-import { createCookie, data } from "react-router";
+import { createCookie, data, redirect } from "react-router";
 import { ulid } from "ulidx";
 
 import type { Machine } from "~/types";
 import log from "~/utils/log";
 
 import { type HeadplaneUser, authSessions, users } from "../db/schema";
+import { isDataUnauthorizedError, isHeadscaleUnavailable } from "../headscale/api/error-client";
 import type { JwtAuthService } from "./jwt-auth";
 import { Capabilities, type Role, Roles, capsForRole } from "./roles";
 
@@ -72,6 +73,8 @@ export type NodeAccess = "full" | "owner" | "none";
 export interface AuthServiceOptions {
   secret: string;
   headscaleApiKey?: string;
+  // Throws unless Headscale accepts this key right now.
+  verifyApiKey: (apiKey: string) => Promise<void>;
   proxyAuth?: ProxyAuthOptions;
   jwtAuth?: JwtAuthOptions;
   db: NodeSQLiteDatabase;
@@ -87,6 +90,9 @@ export interface AuthServiceOptions {
 export interface AuthService {
   registerRequestClientAddress(request: Request, address: string | undefined): void;
   require(request: Request): Promise<Principal>;
+  // Who the session belongs to, without asking Headscale whether its key still
+  // works. Only for ending the session: everything else uses `require`.
+  identify(request: Request): Promise<Principal>;
   requireCapability(request: Request, capabilities: Capabilities): Promise<Principal>;
   can(principal: Principal, capabilities: Capabilities): boolean;
   nodeAccess(principal: Principal, node: Machine): NodeAccess;
@@ -474,7 +480,7 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
     });
   }
 
-  async function resolve(request: Request): Promise<Principal> {
+  async function identify(request: Request): Promise<Principal> {
     const jwtPrincipal = await resolveJwtAuthPrincipal(request);
     if (jwtPrincipal) {
       return jwtPrincipal;
@@ -532,15 +538,49 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
     });
   }
 
-  function require(request: Request): Promise<Principal> {
-    const cached = requestCache.get(request);
-    if (cached) {
-      return cached;
+  // A session can outlive its key, and not every route asks Headscale anything,
+  // so the key is checked before the session counts as signed in.
+  async function resolve(request: Request): Promise<Principal> {
+    const principal = await identify(request);
+    if (principal.kind !== "api_key") {
+      return principal;
     }
 
-    const promise = resolve(request);
-    requestCache.set(request, promise);
-    return promise;
+    try {
+      await opts.verifyApiKey(principal.apiKey);
+    } catch (error) {
+      if (isDataUnauthorizedError(error)) {
+        // A link prefetch on hover mustn't sign out, or the click that follows
+        // finds no session and fails instead of going to sign-in.
+        if (request.headers.get("sec-purpose")?.startsWith("prefetch")) {
+          throw redirect("/login");
+        }
+
+        log.warn("auth", "Logging out %s due to expired API key", principal.displayName);
+        throw redirect("/login", {
+          headers: { "Set-Cookie": await destroySession(request) },
+        });
+      }
+
+      // With Headscale down, pages still load and say the data may be stale.
+      if (!isHeadscaleUnavailable(error)) throw error;
+    }
+
+    return principal;
+  }
+
+  function require(request: Request): Promise<Principal> {
+    let promise = requestCache.get(request);
+    if (!promise) {
+      promise = resolve(request);
+      requestCache.set(request, promise);
+    }
+
+    // React Router rewrites the redirect it's handed, and loaders on one request
+    // share this result, so each needs its own copy.
+    return promise.catch((error) => {
+      throw error instanceof Response ? error.clone() : error;
+    });
   }
 
   async function requireCapability(
@@ -844,6 +884,7 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
   return {
     registerRequestClientAddress,
     require: require,
+    identify,
     requireCapability,
     can,
     nodeAccess,

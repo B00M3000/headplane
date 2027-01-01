@@ -11,6 +11,7 @@ import ErrorPage from "~/layout/error-page";
 import { action as logout } from "~/routes/auth/logout";
 import { loader as users } from "~/routes/users/overview";
 import { loader as live } from "~/routes/util/live";
+import { authSessions } from "~/server/db/schema";
 
 import { createTestApp, statusOf } from "../../support/app";
 
@@ -29,11 +30,7 @@ async function signedInTo(status: number) {
   return {
     app,
     cookie,
-    isSignedIn: () =>
-      app.ctx.auth.require(app.request("/", { as: cookie })).then(
-        () => true,
-        () => false,
-      ),
+    isSignedIn: async () => (await app.ctx.db.select().from(authSessions)).length === 1,
     async [Symbol.asyncDispose]() {
       await app.dispose();
       server.closeAllConnections();
