@@ -1,0 +1,44 @@
+import type { Connector, ConnectorRoute, HostState } from "~/server/connectors/status";
+
+// `EXIT_ROUTE` and `EXIT_CONNECTOR_ID` on the server, which this file can't
+// import without pulling server code into the browser.
+const EXIT = "exit";
+
+export const HEALTHY_MEANING =
+  "Healthy means a machine is connected to Headscale, not that the application behind it answers.";
+
+export const HOST_STATES: Record<
+  HostState,
+  { label: string; variant: "neutral" | "ok" | "warn" | "bad" }
+> = {
+  serving: { label: "Serving", variant: "ok" },
+  standby: { label: "Standby", variant: "neutral" },
+  pending: { label: "Needs approval", variant: "warn" },
+  offline: { label: "Offline", variant: "bad" },
+  expired: { label: "Key expired", variant: "bad" },
+  not_advertised: { label: "Not advertised", variant: "bad" },
+  unknown: { label: "Unknown", variant: "neutral" },
+};
+
+export function routeLabel(route: string) {
+  return route === EXIT ? "Internet" : route;
+}
+
+export function connectorName(connector: Connector, names: Record<string, { name: string }>) {
+  if (connector.id === EXIT) return "Exit nodes";
+
+  const hosts = connector.nodeIds.map((id) => names[id].name);
+  return hosts.length > 2
+    ? `${hosts.slice(0, 2).join(", ")} +${hosts.length - 2}`
+    : hosts.join(", ");
+}
+
+export function connectorRole(all: ConnectorRoute[]) {
+  // A waiting offer isn't a role yet, unless it's all there is.
+  const approved = all.filter(({ hosts }) => hosts.some((host) => host.approved));
+  const routes = approved.length > 0 ? approved : all;
+  const hasExit = routes.some(({ route }) => route === EXIT);
+  const hasSubnet = routes.some(({ route }) => route !== EXIT);
+  if (hasExit && hasSubnet) return "Subnet router, exit node";
+  return hasExit ? "Exit node" : "Subnet router";
+}

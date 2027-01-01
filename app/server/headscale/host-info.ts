@@ -9,12 +9,14 @@ import { hostDetailsResource, type LiveStore } from "./live-store";
 // 0.30 only tells API clients. The agent's own values win.
 export async function lookupHostInfo(
   nodeKeys: string[],
-  agents: AgentManager,
+  // Without an agent, only what Headscale itself reports is known.
+  agents: AgentManager | undefined,
   liveStore: LiveStore,
   api: HeadscaleClient,
 ): Promise<Record<string, HostInfo>> {
+  const noStats: Record<string, HostInfo> = {};
   const [stats, details] = await Promise.all([
-    agents.lookup(nodeKeys),
+    agents?.lookup(nodeKeys) ?? noStats,
     liveStore
       .get(hostDetailsResource, api)
       .then((snap) => snap.data)

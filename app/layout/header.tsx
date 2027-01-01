@@ -35,6 +35,7 @@ export interface HeaderProps {
 
 const tabs = [
   { to: "/machines", label: "Machines", key: "machines" },
+  { to: "/connectors", label: "Connectors", key: "machines" },
   { to: "/users", label: "Users", key: "users" },
   { to: "/acls", label: "Access controls", key: "policy" },
   { to: "/dns", label: "DNS", key: "dns" },
