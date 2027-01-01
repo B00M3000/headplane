@@ -63,6 +63,16 @@ describe("connector status", () => {
     expect(statusOf([machine("1", [NET], { approvedRoutes: [] })])).toEqual(["pending"]);
   });
 
+  test("is pending while a grouped machine waits for approval on a served route", () => {
+    const other = "10.0.1.0/24";
+    const first = machine("1", [NET, other], { served: [NET, other] });
+    const second = machine("2", [NET, other], { approvedRoutes: [NET] });
+
+    expect(statusOf([first, second])).toEqual(["pending"]);
+    // A problem with the approved machines matters more.
+    expect(statusOf([{ ...first, online: false }, second])).toEqual(["down"]);
+  });
+
   test("is unknown when Headscale can't be reached", () => {
     const [connector] = build([primary, backup], false);
 

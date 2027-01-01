@@ -97,7 +97,8 @@ function routeStatus(hosts: RouteHost[]): ConnectorStatus {
   if (!approved.some((host) => host.state === "serving")) return "down";
 
   const isBackedUp = approved.every((host) => host.state === "serving" || host.state === "standby");
-  return isBackedUp ? "healthy" : "degraded";
+  if (!isBackedUp) return "degraded";
+  return approved.length < hosts.length ? "pending" : "healthy";
 }
 
 function worstStatus(statuses: ConnectorStatus[]): ConnectorStatus {

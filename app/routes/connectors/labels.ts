@@ -33,7 +33,10 @@ export function connectorName(connector: Connector, names: Record<string, { name
     : hosts.join(", ");
 }
 
-export function connectorRole(routes: ConnectorRoute[]) {
+export function connectorRole(all: ConnectorRoute[]) {
+  // A waiting offer isn't a role yet, unless it's all there is.
+  const approved = all.filter(({ hosts }) => hosts.some((host) => host.approved));
+  const routes = approved.length > 0 ? approved : all;
   const hasExit = routes.some(({ route }) => route === EXIT);
   const hasSubnet = routes.some(({ route }) => route !== EXIT);
   if (hasExit && hasSubnet) return "Subnet router, exit node";

@@ -1,4 +1,4 @@
-import { useFetcher } from "react-router";
+import { useFetcher, useFetchers } from "react-router";
 
 import Switch from "~/components/switch";
 import type { ActionResult } from "~/utils/form";
@@ -15,6 +15,9 @@ interface ApprovalProps {
 export default function Approval({ nodeId, route, label, approved, disabled }: ApprovalProps) {
   const fetcher = useFetcher<ActionResult>();
   const submitted = fetcher.formData?.get("enabled");
+  // Each change replaces the machine's whole list of approved routes, so a
+  // second one has to wait for the first.
+  const isSaving = useFetchers().some((other) => other.formData?.get("node_id") === nodeId);
 
   function submit(enabled: boolean) {
     const form = new FormData();
@@ -37,7 +40,7 @@ export default function Approval({ nodeId, route, label, approved, disabled }: A
       )}
       <Switch
         checked={submitted ? submitted === "true" : approved}
-        disabled={disabled || fetcher.state !== "idle"}
+        disabled={disabled || isSaving}
         label={label}
         onCheckedChange={submit}
       />
