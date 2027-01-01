@@ -2,6 +2,7 @@ import type { HostInfo, Machine } from "~/types";
 import log from "~/utils/log";
 
 import type { Capabilities } from "../capabilities";
+import { headscaleErrorMessage } from "../error-client";
 import type { Transport } from "../transport";
 
 interface RawMachine extends Omit<Machine, "tags"> {
@@ -71,6 +72,9 @@ export interface NodeApi {
    */
   hostDetails?: () => Promise<Record<string, HostInfo>>;
 }
+
+// This is polled, so a failing /api/v2 is reported once until it works again.
+let hasWarnedAboutV2 = false;
 
 export function makeNodeApi(
   transport: Transport,
@@ -195,8 +199,20 @@ export function makeNodeApi(
             apiKey,
             query: { fields: "all" },
           })
+          .then((reply) => {
+            hasWarnedAboutV2 = false;
+            return reply;
+          })
           .catch((error) => {
-            log.debug("api", "Couldn't read NAT details from Headscale: %o", error);
+            if (!hasWarnedAboutV2) {
+              hasWarnedAboutV2 = true;
+              log.warn(
+                "api",
+                "Couldn't read NAT details from Headscale's /api/v2: %s",
+                headscaleErrorMessage(error) ?? String(error),
+              );
+            }
+
             return { devices: [] as V2Device[] };
           }),
       ]);

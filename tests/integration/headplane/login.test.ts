@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 
 import { action } from "~/routes/auth/login/page";
 import { loader as machines } from "~/routes/machines/overview";
+import { loader as users } from "~/routes/users/overview";
 
 import { usesRenamedKeys } from "../../harness/headscale";
 import { createTailnet, type Tailnet } from "../../harness/tailnet";
@@ -42,6 +43,7 @@ describe.for(testedVersions())("API key sign-in on Headscale %s", (version) => {
     const apiKey = await tailnet.server.createApiKey();
     const { prefix } = (await app.api.apiKeys.list()).find((key) => !known.has(key.prefix))!;
     const { cookie } = await app.signInWithApiKey(apiKey);
+    const other = await app.signInWithApiKey(apiKey);
     expect(statusOf(await app.call(machines, "/machines", { as: cookie }))).toBe(200);
 
     const command = usesRenamedKeys(version)
@@ -52,6 +54,9 @@ describe.for(testedVersions())("API key sign-in on Headscale %s", (version) => {
 
     const result = (await app.call(machines, "/machines", { as: cookie })) as Response;
     expect(result.headers.get("Location")).toBe("/login");
+
+    const userList = (await app.call(users, "/users", { as: other.cookie })) as Response;
+    expect(userList.headers.get("Location")).toBe("/login");
   });
 
   test("a key Headscale doesn't know is refused", async () => {

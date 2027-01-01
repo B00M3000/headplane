@@ -72,8 +72,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   let policyWritable = false;
   let policyHasComments = false;
 
+  // Outside the try, so a refused key isn't mistaken for an outage.
+  const { api } = await getRequestApi(request);
+
   try {
-    const { api } = await getRequestApi(request);
     const [nodesSnap, usersSnap] = await Promise.all([
       headscaleLiveStore.get(nodesResource, api),
       headscaleLiveStore.get(usersResource, api),

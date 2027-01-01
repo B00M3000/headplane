@@ -85,8 +85,13 @@ async function addUserAt(url: string, oidc: string[], beforeAdding?: () => Promi
 }
 
 describe("adding an allowed user", () => {
-  test.for(["allowed_users", "allowed_emails"])("keeps the %s key in the file", async (key) => {
-    const { status, config } = await addUser(`${key}:`, "  - alice@example.com");
+  test.for<[string, string]>([
+    ["allowed_users", "v0.29.8"],
+    ["allowed_emails", "v0.30.0"],
+  ])("keeps the %s key in the file", async ([key, version]) => {
+    const headscale = await versionServer(version);
+    const { status, config } = await addUserAt(headscale.url, [`${key}:`, "  - alice@example.com"]);
+    await headscale.close();
 
     expect(status).toBe(200);
     expect(config).toContain(`  ${key}:\n    - alice@example.com\n    - bob@example.com\n`);
@@ -98,6 +103,13 @@ describe("adding an allowed user", () => {
 
     expect(status).toBe(503);
     expect(config).not.toContain("allowed_");
+  });
+
+  test("is refused for allowed_emails when the version can't be checked", async () => {
+    const { status, config } = await addUser("allowed_emails: []");
+
+    expect(status).toBe(503);
+    expect(config).not.toContain("bob@example.com");
   });
 
   test("is refused when Headscale would ignore the key in the file", async () => {

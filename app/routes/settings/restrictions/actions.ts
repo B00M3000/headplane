@@ -95,8 +95,8 @@ export const restrictionAction = createAction({
 
     // Adding to a list Headscale ignores would look like it restricted sign-in.
     async function requireReadsAllowedEmails() {
-      await headscale.refreshVersion();
-      if (!headscale.version.unknown && !headscale.capabilities.oidcUsesAllowedEmails) {
+      if (!(await headscale.refreshVersion()) || headscale.version.unknown) throw unknownVersion();
+      if (!headscale.capabilities.oidcUsesAllowedEmails) {
         throw new ActionError(
           "This Headscale version ignores oidc.allowed_emails. Rename it to oidc.allowed_users in the Headscale configuration first.",
         );

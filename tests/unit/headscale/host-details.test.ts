@@ -5,6 +5,7 @@ import { makeApiKeyApi } from "~/server/headscale/api/resources/api-keys";
 import { makeNodeApi } from "~/server/headscale/api/resources/nodes";
 import { parseServerVersion } from "~/server/headscale/api/server-version";
 import type { Transport, TransportRequest } from "~/server/headscale/api/transport";
+import log from "~/utils/log";
 
 function transportReplying(reply: (request: TransportRequest) => unknown) {
   const request = vi.fn(async (options: TransportRequest) => reply(options));
@@ -74,6 +75,30 @@ describe("a failing v2 API", () => {
 
     expect(details.a).toMatchObject({ OS: "linux", IPNVersion: "1.90.0" });
   });
+});
+
+test("a v2 API that keeps failing is warned about once, until it works again", async () => {
+  const warn = vi.spyOn(log, "warn").mockImplementation(() => {});
+  let isDown = false;
+  const { transport } = transportReplying(({ path }) => {
+    if (path === "headscale/v0/nodes") return { nodes: [] };
+    if (isDown) throw new Error("v2 is down");
+    return { devices: [] };
+  });
+  const poll = () => makeNodeApi(transport, capabilities, "key").hostDetails!();
+
+  await poll();
+  isDown = true;
+  await poll();
+  await poll();
+  expect(warn).toHaveBeenCalledTimes(1);
+
+  isDown = false;
+  await poll();
+  isDown = true;
+  await poll();
+  expect(warn).toHaveBeenCalledTimes(2);
+  warn.mockRestore();
 });
 
 describe("API key checks", () => {

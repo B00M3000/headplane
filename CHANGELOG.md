@@ -19,6 +19,9 @@
 
 - The Headplane agent starts against Headscale 0.30, which refused its startup check. Auth keys that never expire show as **Never** instead of expired.
 - Headplane supports Headscale 0.30. Adding an allowed user writes `oidc.allowed_emails`, where it used to write a key that stops 0.30 from starting, and machine versions and network details still show. On the machine page, a network detail that was never reported shows as **Unknown** instead of **No**. Headplane also waits and retries when Headscale rate limits it.
+- An API key revoked or expired in Headscale now stops working in Headplane at once, signing that session out on its next page instead of still showing cached machines and users. If the key can't be checked, the error page offers **Sign out**.
+- The **Sign-in restrictions** page warns when Headscale is too old to read `oidc.allowed_emails`, and when a list in the config can't be read. Adding a user is refused where Headscale would ignore it, or its version can't be checked.
+- The sign-in page shows the command for creating an API key that the running Headscale version has.
 - Opening `/` now redirects to Headplane instead of showing a blank 404 page (closes [#738](https://github.com/tale/headplane/issues/738)).
 - Auth keys can be created with **Never expires**, which sets the expiry to 1,000 years (closes [#630](https://github.com/tale/headplane/issues/630)).
 - The **Machines** page's Tag filter has a **(no tag)** option that lists the machines without a tag (closes [#739](https://github.com/tale/headplane/issues/739)).

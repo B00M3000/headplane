@@ -1,11 +1,17 @@
-import { Link as RouterLink } from "react-router";
+import { Form, Link as RouterLink } from "react-router";
 
 import Button from "~/components/button";
 import { ErrorDetails, ReportLink } from "~/components/page-error";
 import Shell from "~/routes/auth/login/shell";
 import { describeError } from "~/utils/describe-error";
 
-export default function ErrorPage({ error }: { error: unknown }) {
+interface Props {
+  error: unknown;
+  // For signed-in pages, where signing in again may be the only way forward.
+  canSignOut?: boolean;
+}
+
+export default function ErrorPage({ error, canSignOut }: Props) {
   const info = describeError(error);
   const canRetry = info.kind !== "forbidden" && info.kind !== "not_found";
 
@@ -24,6 +30,13 @@ export default function ErrorPage({ error }: { error: unknown }) {
         >
           Go to Headplane
         </Button>
+        {canSignOut && (
+          <Form action="/logout" method="POST" reloadDocument>
+            <Button type="submit" variant="ghost">
+              Sign out
+            </Button>
+          </Form>
+        )}
         {info.kind === "unknown" && (
           <span className="ml-1 text-sm">
             <ReportLink />

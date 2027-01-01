@@ -15,7 +15,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   try {
     ({ api } = await getRequestApi(request));
   } catch (error) {
-    if (isDataWithApiError(error)) throw error;
+    // A refused key signs the user out, or says why it couldn't be checked.
+    if (error instanceof Response || isDataWithApiError(error)) throw error;
 
     // A missing or expired session isn't a server error
     throw data("Unauthorized", { status: 401 });

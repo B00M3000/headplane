@@ -157,7 +157,7 @@ export default function AppLayout({ loaderData }: Route.ComponentProps) {
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const data = useRouteLoaderData<typeof loader>("layout/app");
   if (!data) {
-    return <ErrorPage error={error} />;
+    return <ErrorPage canSignOut error={error} />;
   }
 
   return (
