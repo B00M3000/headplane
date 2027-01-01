@@ -87,7 +87,7 @@ export default function Diagram({ connector, machines }: DiagramProps) {
           </ul>
           <div aria-hidden className="relative">
             <svg
-              className="size-full overflow-visible"
+              className="absolute inset-0 size-full overflow-visible"
               preserveAspectRatio="none"
               viewBox={`0 0 100 ${height}`}
             >

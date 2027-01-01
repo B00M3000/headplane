@@ -1,0 +1,38 @@
+---
+title: Connectors
+description: See which subnet routers and exit nodes are working, and approve their routes.
+---
+
+The **Connectors** page lists the machines that offer [subnet routes](https://tailscale.com/kb/1019/subnets)
+or act as [exit nodes](https://tailscale.com/kb/1103/exit-nodes). Anyone who can view machines can open it.
+Approving a route needs a role that can manage machines: owner, admin or IT admin.
+
+Machines approved for the same route are shown together as one connector, and all approved exit nodes
+form one pool. A route that a machine advertises but that isn't approved yet is listed under that
+machine. Nothing is stored: the list follows what Headscale reports.
+
+## Status
+
+A machine is available for a route when it advertises the route, is approved for it, is online and its
+key hasn't expired.
+
+| Status   | Meaning                                                              |
+| -------- | -------------------------------------------------------------------- |
+| Healthy  | Every route is served, and every approved machine is available.      |
+| Degraded | Every route is still served, but an approved backup isn't available. |
+| Down     | An approved route has no available machine serving it.               |
+| Pending  | A machine advertises a route that hasn't been approved.              |
+| Unknown  | Headscale can't be reached, so the current state isn't known.        |
+
+A connector with several routes shows the worst status among them.
+
+<Callout>
+  Healthy means that a machine is connected to Headscale. It doesn't check that the application
+  behind the route answers. A machine that fails Headscale's own health probe also still looks
+  online, because Headscale's API doesn't report the result.
+</Callout>
+
+## Versions
+
+Client versions come from Headscale 0.30 and newer, or from the [Headplane agent](/features/agent).
+Without either, the version shows as **Unknown**.
