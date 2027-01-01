@@ -77,7 +77,13 @@ export function TableCell({ className, label, children, ...props }: TableCellPro
   return (
     <td {...props} className={cn("px-2 py-2.5 max-md:flex max-md:gap-3 max-md:py-1", className)}>
       <span className="text-muted w-20 shrink-0 text-xs leading-5 md:hidden">{label}</span>
-      <div className="min-w-0 flex-1 md:contents">{children}</div>
+      {/* Only covers an element's own text, so the cell's setting is repeated. */}
+      <div
+        className="min-w-0 flex-1 md:contents"
+        suppressHydrationWarning={props.suppressHydrationWarning}
+      >
+        {children}
+      </div>
     </td>
   );
 }
