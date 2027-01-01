@@ -1,4 +1,4 @@
-import { data, redirect, useNavigate } from "react-router";
+import { data, redirect, useFetchers, useNavigate, useNavigation } from "react-router";
 
 import Chip from "~/components/chip";
 import Link from "~/components/link";
@@ -61,6 +61,8 @@ export default function Page({
   params,
 }: Route.ComponentProps) {
   const navigate = useNavigate();
+  const navigation = useNavigation();
+  const fetchers = useFetchers();
   const name = connectorName(connector, machines);
   const hosts = connector.nodeIds.map((id) => machines[id]);
   const statesOf = (nodeId: string) =>
@@ -72,8 +74,19 @@ export default function Page({
   // Moves to another machine's address first, since this one's is about to lead
   // away from the group.
   function keepGroup(nodeId: string, route: string) {
-    if (nodeId !== params.id) return;
-    const id = addressAfterRevoking(connector, nodeId, route);
+    const address = navigation.location?.pathname ?? `/connectors/${params.id}`;
+    // A navigation's path starts with the base path.
+    if (!address.endsWith(`/connectors/${nodeId}`)) return;
+
+    const saving = fetchers.flatMap(({ formData }) =>
+      formData?.get("enabled") === "false"
+        ? formData.getAll("routes").map((value) => ({
+            nodeId: String(formData.get("node_id")),
+            route: String(value),
+          }))
+        : [],
+    );
+    const id = addressAfterRevoking(connector, nodeId, route, saving);
     if (id === nodeId) return;
     void navigate(`/connectors/${id}`, { replace: true, preventScrollReset: true });
   }

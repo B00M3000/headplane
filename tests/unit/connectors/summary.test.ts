@@ -48,6 +48,13 @@ describe("turning off a route on the machine a connector's page is opened by", (
     expect(groupAfter(nodes, "1", A)).toEqual(["2", "3"]);
   });
 
+  test("skips a machine that is losing the route too", () => {
+    const nodes = [machine("1", [A]), machine("2", [A]), machine("3", [A])];
+    const connector = findConnector(build(nodes), "1")!;
+
+    expect(addressAfterRevoking(connector, "2", A, [{ nodeId: "1", route: A }])).toBe("3");
+  });
+
   test("stays on a machine that has the connector to itself", () => {
     expect(groupAfter([machine("1", [A]), machine("2", [B])], "1", A)).toEqual(["1"]);
   });

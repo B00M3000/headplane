@@ -29,9 +29,19 @@ export function hostsLastSeen(hosts: ConnectorMachine[], reachable: boolean) {
 
 // A connector's page is opened by one of its machines. When that one is about
 // to lose the last route it shares, another machine leads to the same group.
-export function addressAfterRevoking(connector: Connector, nodeId: string, route: string) {
+// `saving` has the routes other machines are losing right now.
+export function addressAfterRevoking(
+  connector: Connector,
+  nodeId: string,
+  route: string,
+  saving: { nodeId: string; route: string }[] = [],
+) {
   const shared = connector.routes.flatMap((other) => {
-    const approved = other.hosts.filter((host) => host.approved).map((host) => host.nodeId);
+    const isLosing = (id: string) =>
+      saving.some((change) => change.nodeId === id && change.route === other.route);
+    const approved = other.hosts
+      .filter((host) => host.approved && !isLosing(host.nodeId))
+      .map((host) => host.nodeId);
     if (!approved.includes(nodeId)) return [];
     return approved.filter((id) => id !== nodeId).map((id) => ({ id, route: other.route }));
   });
