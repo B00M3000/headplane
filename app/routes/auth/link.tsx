@@ -2,6 +2,7 @@ import { data, Form, Link as RouterLink, redirect, useNavigation } from "react-r
 
 import Button from "~/components/button";
 import Select from "~/components/select";
+import ErrorPage from "~/layout/error-page";
 import { authContext } from "~/server/context";
 import { isDataWithApiError } from "~/server/headscale/api/error-client";
 import { isUserPrincipal } from "~/server/web/auth";
@@ -63,6 +64,10 @@ export async function action({ request, context }: Route.ActionArgs) {
   }
 
   return redirect("/");
+}
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <ErrorPage canSignOut error={error} />;
 }
 
 export default function Page({ loaderData, actionData }: Route.ComponentProps) {

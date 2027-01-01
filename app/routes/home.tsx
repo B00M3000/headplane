@@ -9,6 +9,7 @@ import windowsSvg from "~/assets/windows.svg";
 import Button from "~/components/button";
 import CodeBlock from "~/components/code-block";
 import Link from "~/components/link";
+import ErrorPage from "~/layout/error-page";
 import {
   appConfigContext,
   authContext,
@@ -96,6 +97,10 @@ const downloads = [
     name: "Android",
   },
 ];
+
+export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  return <ErrorPage canSignOut error={error} />;
+}
 
 export default function Home({ loaderData }: Route.ComponentProps) {
   const { email, server } = loaderData;

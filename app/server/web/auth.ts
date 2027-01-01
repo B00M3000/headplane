@@ -90,6 +90,9 @@ export interface AuthServiceOptions {
 export interface AuthService {
   registerRequestClientAddress(request: Request, address: string | undefined): void;
   require(request: Request): Promise<Principal>;
+  // Who the session belongs to, without asking Headscale whether its key still
+  // works. Only for ending the session: everything else uses `require`.
+  identify(request: Request): Promise<Principal>;
   requireCapability(request: Request, capabilities: Capabilities): Promise<Principal>;
   can(principal: Principal, capabilities: Capabilities): boolean;
   nodeAccess(principal: Principal, node: Machine): NodeAccess;
@@ -477,25 +480,7 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
     });
   }
 
-  // A session can outlive its key, and not every route asks Headscale anything,
-  // so the key is checked before the session counts as signed in.
-  async function checkApiKey(request: Request, apiKey: string, displayName: string) {
-    try {
-      await opts.verifyApiKey(apiKey);
-    } catch (error) {
-      if (isDataUnauthorizedError(error)) {
-        log.warn("auth", "Logging out %s due to expired API key", displayName);
-        throw redirect("/login", {
-          headers: { "Set-Cookie": await destroySession(request) },
-        });
-      }
-
-      // With Headscale down, pages still load and say the data may be stale.
-      if (!isHeadscaleUnavailable(error)) throw error;
-    }
-  }
-
-  async function resolve(request: Request): Promise<Principal> {
+  async function identify(request: Request): Promise<Principal> {
     const jwtPrincipal = await resolveJwtAuthPrincipal(request);
     if (jwtPrincipal) {
       return jwtPrincipal;
@@ -528,13 +513,10 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
         throw new Error("API key session missing credential");
       }
 
-      const displayName = session.api_key_display ?? "API Key";
-      await checkApiKey(request, payload.api_key, displayName);
-
       return {
         kind: "api_key",
         sessionId: session.id,
-        displayName,
+        displayName: session.api_key_display ?? "API Key",
         apiKey: payload.api_key,
       };
     }
@@ -554,6 +536,31 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
         username: payload.profile?.username,
       },
     });
+  }
+
+  // A session can outlive its key, and not every route asks Headscale anything,
+  // so the key is checked before the session counts as signed in.
+  async function resolve(request: Request): Promise<Principal> {
+    const principal = await identify(request);
+    if (principal.kind !== "api_key") {
+      return principal;
+    }
+
+    try {
+      await opts.verifyApiKey(principal.apiKey);
+    } catch (error) {
+      if (isDataUnauthorizedError(error)) {
+        log.warn("auth", "Logging out %s due to expired API key", principal.displayName);
+        throw redirect("/login", {
+          headers: { "Set-Cookie": await destroySession(request) },
+        });
+      }
+
+      // With Headscale down, pages still load and say the data may be stale.
+      if (!isHeadscaleUnavailable(error)) throw error;
+    }
+
+    return principal;
   }
 
   function require(request: Request): Promise<Principal> {
@@ -868,6 +875,7 @@ export function createAuthService(opts: AuthServiceOptions): AuthService {
   return {
     registerRequestClientAddress,
     require: require,
+    identify,
     requireCapability,
     can,
     nodeAccess,
