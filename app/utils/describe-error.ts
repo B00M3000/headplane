@@ -74,6 +74,11 @@ export function describeError(error: unknown): ErrorInfo {
 
     const message = messageOf(data);
 
+    // Headplane's own refusal of a change while Headscale is down.
+    if (status === 503 && message) {
+      return { kind: "headscale", title: "Can't reach Headscale", description: message };
+    }
+
     if (status === 403) {
       return {
         kind: "forbidden",

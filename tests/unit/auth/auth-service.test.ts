@@ -252,7 +252,7 @@ describe("session round-trip", () => {
       headers: { cookie: cookieValue },
     });
 
-    await expect(auth.require(request)).rejects.toThrow();
+    await expect(auth.identify(request)).rejects.toThrow();
   });
 
   test("session cookies are HttpOnly", async () => {
@@ -325,7 +325,7 @@ describe("proxy authentication", () => {
 
     auth.registerRequestClientAddress(request, "10.11.42.9");
 
-    await expect(auth.require(request)).rejects.toThrow("No session cookie found");
+    await expect(auth.identify(request)).rejects.toThrow("No session cookie found");
   });
 
   test("can check allowed CIDRs against a forwarded IP from a trusted proxy", async () => {
@@ -370,7 +370,7 @@ describe("proxy authentication", () => {
 
     auth.registerRequestClientAddress(request, "198.51.100.10");
 
-    await expect(auth.require(request)).rejects.toThrow("No session cookie found");
+    await expect(auth.identify(request)).rejects.toThrow("No session cookie found");
   });
 });
 

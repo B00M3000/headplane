@@ -133,7 +133,7 @@ describe("JWT authentication fails closed", () => {
     const cookie = await auth.createOidcSession(userId, { name: "Cookie" });
     const forged = await signAssertion({ key: foreignKey });
 
-    await expect(auth.require(requestWith(forged, cookie))).rejects.toThrow(
+    await expect(auth.identify(requestWith(forged, cookie))).rejects.toThrow(
       /JWT authentication failed/,
     );
   });
@@ -144,7 +144,7 @@ describe("JWT authentication fails closed", () => {
     const userId = await auth.findOrCreateUser("sub-cookie", { name: "Cookie" });
     const cookie = await auth.createOidcSession(userId, { name: "Cookie" });
 
-    await expect(auth.require(requestWith("", cookie))).rejects.toThrow(
+    await expect(auth.identify(requestWith("", cookie))).rejects.toThrow(
       /JWT authentication failed/,
     );
   });

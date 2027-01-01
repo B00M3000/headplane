@@ -1,4 +1,4 @@
-import { useFetcher } from "react-router";
+import { data, useFetcher } from "react-router";
 
 import Button from "~/components/button";
 import Callout from "~/components/callout";
@@ -16,6 +16,7 @@ import {
 } from "~/server/context";
 import { lookupHostInfo } from "~/server/headscale/host-info";
 import { nodesResource } from "~/server/headscale/live-store";
+import { isUncheckedKeyRefusal, UNCHECKED_KEY_MESSAGE } from "~/server/web/auth";
 import { Capabilities } from "~/server/web/roles";
 import { getTSVersion } from "~/utils/host-info";
 import { formatTimeDelta } from "~/utils/time";
@@ -95,7 +96,15 @@ export async function action({ request, context }: Route.ActionArgs) {
   const agents = context.get(agentsContext);
   const auth = context.get(authContext);
 
-  await auth.requireCapability(request, Capabilities.read_machines);
+  try {
+    await auth.requireCapability(request, Capabilities.read_machines);
+  } catch (error) {
+    // Shown on the page, rather than replacing it with an error.
+    if (isUncheckedKeyRefusal(error)) {
+      return data({ success: false, refused: UNCHECKED_KEY_MESSAGE }, { status: 503 });
+    }
+    throw error;
+  }
 
   if (agents.state !== "enabled") {
     return { success: false, error: agents.reason };
@@ -158,6 +167,11 @@ export default function Page({ loaderData }: Route.ComponentProps) {
             approve it here
           </Link>
           .
+        </Callout>
+      )}
+      {fetcher.data && "refused" in fetcher.data && (
+        <Callout className="mb-6" title="Sync not started" variant="error">
+          {fetcher.data.refused}
         </Callout>
       )}
       {loaderData.error && !isHeadscaleDown && (
