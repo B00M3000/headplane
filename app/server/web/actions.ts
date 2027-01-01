@@ -2,8 +2,8 @@ import type { ActionFunctionArgs } from "react-router";
 import * as v from "valibot";
 
 import { authContext } from "~/server/context";
-import { headscaleErrorMessage } from "~/server/headscale/api/error-client";
-import { isUncheckedKeyRefusal, type Principal, UNCHECKED_KEY_MESSAGE } from "~/server/web/auth";
+import { headscaleErrorMessage, UNCHECKED_KEY_MESSAGE } from "~/server/headscale/api/error-client";
+import { isUncheckedKeyRefusal, type Principal } from "~/server/web/auth";
 import type { Capabilities } from "~/server/web/roles";
 import { type ActionResult, formValues, invalid, parseValues } from "~/utils/form";
 

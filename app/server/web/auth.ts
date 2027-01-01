@@ -10,7 +10,11 @@ import type { Machine } from "~/types";
 import log from "~/utils/log";
 
 import { type HeadplaneUser, authSessions, users } from "../db/schema";
-import { isDataUnauthorizedError, isHeadscaleUnavailable } from "../headscale/api/error-client";
+import {
+  isDataUnauthorizedError,
+  isHeadscaleUnavailable,
+  UNCHECKED_KEY_MESSAGE,
+} from "../headscale/api/error-client";
 import type { JwtAuthService } from "./jwt-auth";
 import { Capabilities, type Role, Roles, capsForRole } from "./roles";
 
@@ -126,9 +130,6 @@ export interface AuthService {
 
 // The session is missing, over or unusable, so signing in again is the way on.
 export class SessionError extends Error {}
-
-export const UNCHECKED_KEY_MESSAGE =
-  "Can't reach Headscale, so nothing was changed. Try again once it's back.";
 
 // What `require` throws for a change made with a key it couldn't check.
 export function isUncheckedKeyRefusal(error: unknown): boolean {

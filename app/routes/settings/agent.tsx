@@ -14,9 +14,10 @@ import {
   headscaleLiveStoreContext,
   requestApiContext,
 } from "~/server/context";
+import { UNCHECKED_KEY_MESSAGE } from "~/server/headscale/api/error-client";
 import { lookupHostInfo } from "~/server/headscale/host-info";
 import { nodesResource } from "~/server/headscale/live-store";
-import { isUncheckedKeyRefusal, UNCHECKED_KEY_MESSAGE } from "~/server/web/auth";
+import { isUncheckedKeyRefusal } from "~/server/web/auth";
 import { Capabilities } from "~/server/web/roles";
 import { getTSVersion } from "~/utils/host-info";
 import { formatTimeDelta } from "~/utils/time";

@@ -1,6 +1,10 @@
 import { isRouteErrorResponse } from "react-router";
 
-import { isApiError, isConnectionError } from "~/server/headscale/api/error-client";
+import {
+  isApiError,
+  isConnectionError,
+  UNCHECKED_KEY_MESSAGE,
+} from "~/server/headscale/api/error-client";
 
 export interface ErrorInfo {
   kind: "connection" | "forbidden" | "not_found" | "headscale" | "unknown";
@@ -74,8 +78,8 @@ export function describeError(error: unknown): ErrorInfo {
 
     const message = messageOf(data);
 
-    // Headplane's own refusal of a change while Headscale is down.
-    if (status === 503 && message) {
+    // A proxy in front of Headplane can answer 503 too, so match the text.
+    if (message === UNCHECKED_KEY_MESSAGE) {
       return { kind: "headscale", title: "Can't reach Headscale", description: message };
     }
 
