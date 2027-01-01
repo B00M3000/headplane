@@ -1,4 +1,4 @@
-import { data, redirect } from "react-router";
+import { data, redirect, useNavigate } from "react-router";
 
 import Chip from "~/components/chip";
 import Link from "~/components/link";
@@ -11,14 +11,13 @@ import { loadConnectors } from "~/server/connectors/load";
 import { EXIT_CONNECTOR_ID, findConnector, type ConnectorStatus } from "~/server/connectors/status";
 import { headscaleLiveStoreContext, requestApiContext } from "~/server/context";
 import { nodesResource } from "~/server/headscale/live-store";
-import { formatTimeDelta } from "~/utils/time";
 
 import type { Route } from "./+types/connector";
 import Approval from "./components/approval";
 import Diagram from "./components/diagram";
 import StatusBadge from "./components/status-badge";
 import { connectorName, connectorRole, HEALTHY_MEANING, HOST_STATES, routeLabel } from "./labels";
-import { hostsOnline, hostVersions } from "./summary";
+import { addressAfterRevoking, hostsLastSeen, hostsOnline, hostVersions } from "./summary";
 
 const STATUS_MEANING: Record<ConnectorStatus, string> = {
   healthy: "Every route is served, and every approved machine is available.",
@@ -59,15 +58,25 @@ function SummaryCard({ label, children }: { label: string; children: React.React
 
 export default function Page({
   loaderData: { connector, machines, reachable, writable },
+  params,
 }: Route.ComponentProps) {
+  const navigate = useNavigate();
   const name = connectorName(connector, machines);
   const hosts = connector.nodeIds.map((id) => machines[id]);
   const statesOf = (nodeId: string) =>
     connector.routes.flatMap(({ route, hosts }) =>
       hosts.filter((host) => host.nodeId === nodeId).map((host) => ({ route, ...host })),
     );
-  const lastSeen = (host: (typeof hosts)[number]) =>
-    !reachable ? "Unknown" : host.online ? "Connected" : formatTimeDelta(new Date(host.lastSeen));
+  const lastSeen = (host: (typeof hosts)[number]) => hostsLastSeen([host], reachable);
+
+  // Moves to another machine's address first, since this one's is about to lead
+  // away from the group.
+  function keepGroup(nodeId: string, route: string) {
+    if (nodeId !== params.id) return;
+    const id = addressAfterRevoking(connector, nodeId, route);
+    if (id === nodeId) return;
+    void navigate(`/connectors/${id}`, { replace: true, preventScrollReset: true });
+  }
 
   const stateChips = (nodeId: string) => (
     <span className="flex flex-col items-start gap-1">
@@ -189,6 +198,7 @@ export default function Page({
                         disabled={!reachable}
                         label={`Approve ${routeLabel(route)} on ${machines[host.nodeId].name}`}
                         nodeId={host.nodeId}
+                        onRevoke={() => keepGroup(host.nodeId, route)}
                         route={route}
                       />
                     ) : (

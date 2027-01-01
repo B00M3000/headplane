@@ -21,7 +21,8 @@ export interface ConnectorMachine {
   address?: string;
   online: boolean;
   expired: boolean;
-  lastSeen: string;
+  // Empty for a machine that never connected.
+  lastSeen: string | null;
   // Only known from the agent, or from Headscale 0.30 and newer.
   version?: string;
 }

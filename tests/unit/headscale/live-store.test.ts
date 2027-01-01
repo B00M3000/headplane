@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import type { HeadscaleClient } from "~/server/headscale/api";
-import { createLiveStore, defineResource, HEALTH_KEY } from "~/server/headscale/live-store";
+import {
+  createLiveStore,
+  defineResource,
+  HEALTH_KEY,
+  nodesResource,
+} from "~/server/headscale/live-store";
 
 const connectionError = {
   data: {
@@ -78,6 +83,34 @@ describe("live store reachability", () => {
     await store.get(resource, api);
     await vi.advanceTimersByTimeAsync(3_000);
     expect(events).toEqual([]);
+
+    store.dispose();
+  });
+});
+
+describe("a machine's key expiring", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  test("is announced once, though Headscale's list stays the same", async () => {
+    const expiry = new Date(Date.now() + 12_000).toISOString();
+    const nodes = [{ expiry }, { expiry: null }, { expiry: "0001-01-01T00:00:00Z" }];
+    const client = { nodes: { list: async () => nodes } } as unknown as HeadscaleClient;
+    const store = createLiveStore([nodesResource]);
+    const events: string[] = [];
+    store.subscribe((key) => events.push(key));
+    await store.get(nodesResource, client);
+    const before = store.getVersions().nodes;
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(events).toEqual([]);
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(events).toEqual(["nodes"]);
+    expect(store.getVersions().nodes).not.toBe(before);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(events).toEqual(["nodes"]);
 
     store.dispose();
   });
