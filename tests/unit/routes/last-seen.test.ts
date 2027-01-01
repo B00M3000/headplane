@@ -31,7 +31,11 @@ function machine(lastSeen: unknown) {
 
 function render(Page: unknown, loaderData: unknown) {
   const Stub = createRoutesStub([
-    { path: "/", Component: () => createElement(Page as ComponentType<object>, { loaderData }) },
+    {
+      path: "/",
+      Component: () =>
+        createElement(Page as ComponentType<{ loaderData: unknown }>, { loaderData }),
+    },
   ]);
   return renderToStaticMarkup(createElement(Stub));
 }
