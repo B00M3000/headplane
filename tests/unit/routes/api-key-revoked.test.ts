@@ -113,7 +113,7 @@ describe("a session whose API key Headscale refuses", () => {
       params: { id: "1" },
     })) as Response;
 
-    expect(result.headers.get("Location")).toBe("/login");
+    expect(result.headers.get("Location")).toMatch(/^\/login/);
     expect(result.headers.get("Set-Cookie")).toBeNull();
     expect(await app.ctx.db.select().from(authSessions)).toContainEqual(
       expect.objectContaining({ kind: "api_key" }),
@@ -366,7 +366,9 @@ describe("an ended session", () => {
       });
 
       expect(result, kind).toBeInstanceOf(Response);
-      expect((result as Response).headers.get("Location"), kind).toBe("/login");
+      // Nobody sees the live stream, so it mustn't set off single sign-on.
+      const signIn = entry.file === "routes/util/live.ts" ? "/login?s=logout" : "/login";
+      expect((result as Response).headers.get("Location"), kind).toBe(signIn);
     }
   });
 

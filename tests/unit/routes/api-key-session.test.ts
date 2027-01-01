@@ -51,7 +51,7 @@ describe.for(pages)("an API key session on %s", ([, loader, path]) => {
 
     const result = (await session.app.call(loader, path, { as: session.cookie })) as Response;
 
-    expect(result.headers.get("Location")).toBe("/login");
+    expect(result.headers.get("Location")).toMatch(/^\/login/);
     expect(await session.isSignedIn()).toBe(false);
   });
 

@@ -8,7 +8,17 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const getRequestApi = context.get(requestApiContext);
   const headscaleLiveStore = context.get(headscaleLiveStoreContext);
 
-  const { api } = await getRequestApi(request);
+  let api;
+  try {
+    ({ api } = await getRequestApi(request));
+  } catch (error) {
+    // Nobody sees this stream, so following its redirect mustn't start single
+    // sign-on, which would disrupt a sign-in underway in another tab.
+    if (error instanceof Response && error.headers.get("Location") === "/login") {
+      error.headers.set("Location", "/login?s=logout");
+    }
+    throw error;
+  }
 
   // Start polling before streaming. Failures are fine: the stream has to stay
   // open while Headscale is down to tell pages when it's back.
