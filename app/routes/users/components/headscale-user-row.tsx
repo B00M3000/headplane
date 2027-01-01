@@ -44,12 +44,12 @@ export default function HeadscaleUserRow({
           </div>
         </div>
       </TableCell>
-      <TableCell className="text-muted whitespace-nowrap">
+      <TableCell className="text-muted whitespace-nowrap" label="Created">
         <span suppressHydrationWarning title={new Date(user.createdAt).toLocaleString()}>
           {formatTimeDelta(new Date(user.createdAt))}
         </span>
       </TableCell>
-      <TableCell className="whitespace-nowrap">
+      <TableCell className="whitespace-nowrap" label="Last seen">
         <MachinesSeen machines={user.machines} />
       </TableCell>
       <TableCell className="w-12 text-right align-middle">

@@ -3,11 +3,35 @@ import type React from "react";
 
 import cn from "~/utils/cn";
 
-export function Table({ className, ...props }: React.ComponentProps<"table">) {
+// On a phone each row is a card: the first cell on top, the last one (the row's
+// actions) beside it, and the rest below. Of the headers, only sorting is left.
+const STACKED = [
+  "max-md:block max-md:min-w-0",
+  "max-md:[&>thead]:block max-md:[&>thead>tr]:flex max-md:[&>thead>tr]:flex-wrap",
+  "max-md:[&>thead>tr>th]:w-auto max-md:[&>thead>tr>th:not([aria-sort])]:hidden",
+  "max-md:[&>tbody]:flex max-md:[&>tbody]:flex-col max-md:[&>tbody]:gap-3",
+  "max-md:[&>tbody>tr]:grid max-md:[&>tbody>tr]:grid-cols-[minmax(0,1fr)_auto]",
+  "max-md:[&>tbody>tr]:rounded-lg max-md:[&>tbody>tr]:border max-md:[&>tbody>tr]:bg-surface",
+  "max-md:[&>tbody>tr]:p-1 max-md:[&>tbody>tr>td]:w-auto",
+  "max-md:[&>tbody>tr>td:not(:first-child)]:col-span-2",
+  "max-md:[&>tbody>tr>td:last-child:not(:first-child)]:col-span-1",
+  "max-md:[&>tbody>tr>td:last-child:not(:first-child)]:col-start-2",
+  "max-md:[&>tbody>tr>td:last-child:not(:first-child)]:row-start-1",
+];
+
+interface TableProps extends React.ComponentProps<"table"> {
+  // Label every cell but the first and last, which stand without their headers.
+  stacked?: boolean;
+}
+
+export function Table({ className, stacked, ...props }: TableProps) {
   return (
     // Positioned so sr-only headers scroll with the table instead of widening the page.
-    <div className="relative -mx-2 overflow-x-auto">
-      <table {...props} className={cn("w-full min-w-160 border-collapse text-sm", className)} />
+    <div className={cn("relative -mx-2 overflow-x-auto", stacked && "max-md:mx-0")}>
+      <table
+        {...props}
+        className={cn("w-full min-w-160 border-collapse text-sm", stacked && STACKED, className)}
+      />
     </div>
   );
 }
@@ -36,8 +60,26 @@ export function TableHeader({ className, ...props }: React.ComponentProps<"th">)
   );
 }
 
-export function TableCell({ className, ...props }: React.ComponentProps<"td">) {
-  return <td {...props} className={cn("px-2 py-2.5", className)} />;
+interface TableCellProps extends React.ComponentProps<"td"> {
+  // Names the cell where a stacked table has no headers.
+  label?: string;
+}
+
+export function TableCell({ className, label, children, ...props }: TableCellProps) {
+  if (!label) {
+    return (
+      <td {...props} className={cn("px-2 py-2.5", className)}>
+        {children}
+      </td>
+    );
+  }
+
+  return (
+    <td {...props} className={cn("px-2 py-2.5 max-md:flex max-md:gap-3 max-md:py-1", className)}>
+      <span className="text-muted w-20 shrink-0 text-xs leading-5 md:hidden">{label}</span>
+      <div className="min-w-0 flex-1 md:contents">{children}</div>
+    </td>
+  );
 }
 
 export type SortDirection = "asc" | "desc";

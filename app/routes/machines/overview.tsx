@@ -277,7 +277,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
             : `${loaderData.populatedNodes.length} machines`}
         </span>
       </div>
-      <Table>
+      <Table stacked>
         <thead>
           <tr>
             <SortHeader field="name" {...sortProps}>

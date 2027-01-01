@@ -90,7 +90,7 @@ export default function MachineRow({
           {mapTagsToComponents(node, uiTags)}
         </div>
       </TableCell>
-      <TableCell>
+      <TableCell label="Addresses">
         <Menu>
           <MenuTrigger className="hover:bg-hover -mx-1 -my-0.5 cursor-pointer flex-col items-start rounded-sm px-1 py-0.5 font-mono text-xs leading-5">
             {ipv4 ? (
@@ -124,7 +124,7 @@ export default function MachineRow({
       </TableCell>
       {/* We pass undefined when agents are not enabled */}
       {isAgent !== undefined ? (
-        <TableCell className="text-xs leading-5">
+        <TableCell className="text-xs leading-5" label="Version">
           {node.hostInfo !== undefined ? (
             <>
               <p className="flex items-center gap-x-1 font-mono">
@@ -148,7 +148,7 @@ export default function MachineRow({
           )}
         </TableCell>
       ) : undefined}
-      <TableCell className="whitespace-nowrap">
+      <TableCell className="whitespace-nowrap" label="Last seen">
         {isConnected ? (
           <span className="text-ok">Connected</span>
         ) : (

@@ -228,7 +228,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
         {loaderData.headplaneUsers.length === 0 ? (
           <p className="text-muted text-sm">No users have signed into Headplane yet.</p>
         ) : (
-          <Table>
+          <Table stacked>
             <thead>
               <tr>
                 <TableHeader>User</TableHeader>
@@ -264,7 +264,7 @@ export default function Page({ loaderData }: Route.ComponentProps) {
           <p className="text-muted mb-2 text-sm">
             These Headscale users have no Headplane account, so Headplane can't manage their access.
           </p>
-          <Table>
+          <Table stacked>
             <thead>
               <tr>
                 <TableHeader>User</TableHeader>

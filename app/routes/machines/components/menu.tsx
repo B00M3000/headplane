@@ -136,6 +136,7 @@ export default function MachineMenu({
             className={cn(
               "opacity-0 pointer-events-none group-hover:opacity-100",
               "group-hover:pointer-events-auto",
+              "max-md:pointer-events-auto max-md:opacity-100",
             )}
             size="sm"
 
