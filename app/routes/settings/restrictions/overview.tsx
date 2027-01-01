@@ -103,9 +103,26 @@ export default function Page({
           to restart it automatically.
         </Callout>
       )}
-      <RestrictionSection isDisabled={isDisabled} type="domain" values={settings.domains} />
-      <RestrictionSection isDisabled={isDisabled} type="group" values={settings.groups} />
-      <RestrictionSection isDisabled={isDisabled} type="user" values={settings.users} />
+      <RestrictionSection
+        isDisabled={isDisabled}
+        isUnreadable={malformedKeys.includes("allowed_domains")}
+        type="domain"
+        values={settings.domains}
+      />
+      <RestrictionSection
+        isDisabled={isDisabled}
+        isUnreadable={malformedKeys.includes("allowed_groups")}
+        type="group"
+        values={settings.groups}
+      />
+      <RestrictionSection
+        isDisabled={isDisabled}
+        isUnreadable={
+          malformedKeys.includes("allowed_users") || malformedKeys.includes("allowed_emails")
+        }
+        type="user"
+        values={settings.users}
+      />
     </>
   );
 }

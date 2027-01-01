@@ -47,6 +47,15 @@ export function describeError(error: unknown): ErrorInfo {
         };
       }
 
+      if (data.statusCode === 429) {
+        return {
+          kind: "headscale",
+          title: "Headscale is getting too many requests",
+          description: "Wait a little, then try again.",
+          details,
+        };
+      }
+
       return {
         kind: "headscale",
         title: "Unexpected response from Headscale",
