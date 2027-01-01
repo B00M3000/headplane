@@ -1,11 +1,14 @@
 import { describe, expect, test } from "vitest";
 
+import { capabilitiesFor } from "~/server/headscale/api/capabilities";
+import { parseServerVersion } from "~/server/headscale/api/server-version";
 import {
   parseEmailVerifiedClaim,
   parseGroupsClaim,
   type RestrictionClaims,
   type SignInRestrictions,
   signInRefusal,
+  requiresVerifiedEmail,
 } from "~/server/oidc/restrictions";
 
 const none: SignInRestrictions = {
@@ -103,5 +106,26 @@ describe("restriction claims", () => {
     expect(parseEmailVerifiedClaim("yes")).toBe(false);
     expect(parseEmailVerifiedClaim(1)).toBe(false);
     expect(parseEmailVerifiedClaim(undefined)).toBe(false);
+  });
+});
+
+describe("requiring a verified email", () => {
+  function required(version: string, keys: Parameters<typeof requiresVerifiedEmail>[0]) {
+    const parsed = parseServerVersion(version);
+    return requiresVerifiedEmail(keys, { version: parsed, capabilities: capabilitiesFor(parsed) });
+  }
+
+  test.for<[string, Parameters<typeof requiresVerifiedEmail>[0], boolean]>([
+    ["0.29.8", { emailVerifiedRequired: false }, false],
+    ["0.29.8", { requireVerifiedEmail: false }, true],
+    ["0.30.0", { requireVerifiedEmail: false }, false],
+    ["0.30.0", { emailVerifiedRequired: false }, true],
+    ["0.27.1", {}, false],
+    ["dev", { emailVerifiedRequired: false }, false],
+    ["dev", { requireVerifiedEmail: false }, false],
+    ["dev", { emailVerifiedRequired: false, requireVerifiedEmail: true }, true],
+    ["dev", {}, true],
+  ])("on %s with %o is %s", ([version, keys, expected]) => {
+    expect(required(version, keys)).toBe(expected);
   });
 });

@@ -1,6 +1,7 @@
 import { data } from "react-router";
 
 import { headscaleLiveStoreContext, requestApiContext } from "~/server/context";
+import { isDataWithApiError } from "~/server/headscale/api/error-client";
 import { nodesResource, usersResource } from "~/server/headscale/live-store";
 import log from "~/utils/log";
 
@@ -13,7 +14,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   let api;
   try {
     ({ api } = await getRequestApi(request));
-  } catch {
+  } catch (error) {
+    if (isDataWithApiError(error)) throw error;
+
     // A missing or expired session isn't a server error
     throw data("Unauthorized", { status: 401 });
   }

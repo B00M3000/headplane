@@ -39,7 +39,7 @@ export interface Headscale {
    * Ask for the version again, for a change that depends on it. Headscale can be
    * upgraded while Headplane runs. Keeps the last answer if it can't be reached.
    */
-  refreshVersion(): Promise<void>;
+  refreshVersion(): Promise<boolean>;
   /** True if the Headscale server's `/health` endpoint returns 200. */
   health(): Promise<boolean>;
   /** Build an API client bound to a specific Headscale API key. */
@@ -78,7 +78,7 @@ export async function createHeadscale(opts: CreateHeadscaleOptions): Promise<Hea
   let detected = false;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let disposed = false;
-  const verifiedKeys = new Map<string, number>();
+  const pendingKeyChecks = new Map<string, Promise<void>>();
 
   function settle(parsed: ServerVersion) {
     version = parsed;
@@ -149,9 +149,7 @@ export async function createHeadscale(opts: CreateHeadscaleOptions): Promise<Hea
     get capabilities() {
       return capabilities;
     },
-    refreshVersion: async () => {
-      await detectOnce();
-    },
+    refreshVersion: detectOnce,
     health: () => transport.health(),
     client(apiKey) {
       return {
@@ -159,7 +157,7 @@ export async function createHeadscale(opts: CreateHeadscaleOptions): Promise<Hea
         users: makeUserApi(transport, capabilities, apiKey),
         policy: makePolicyApi(transport, capabilities, apiKey),
         preAuthKeys: makePreAuthKeyApi(transport, capabilities, apiKey),
-        apiKeys: makeApiKeyApi(transport, capabilities, apiKey, verifiedKeys),
+        apiKeys: makeApiKeyApi(transport, capabilities, apiKey, pendingKeyChecks),
         auth: makeAuthApi(transport, capabilities, apiKey),
       };
     },

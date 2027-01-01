@@ -203,8 +203,6 @@ describe("Headscale config loader", () => {
       allowedEmails: [],
       userListKeys: [],
       malformedKeys: [],
-      emailVerifiedRequired: true,
-      requireVerifiedEmail: true,
     });
   });
 
@@ -221,7 +219,7 @@ describe("Headscale config loader", () => {
     ).toMatchObject({
       allowedEmails: ["alice@example.com"],
       userListKeys: ["allowed_emails"],
-      emailVerifiedRequired: true,
+      emailVerifiedRequired: undefined,
       requireVerifiedEmail: false,
     });
   });

@@ -73,6 +73,7 @@ for (const version of testedVersions()) {
         signInCanRequireVerifiedEmail: hasStableKeyIds,
         oidcUsesAllowedEmails: isZeroThirty,
         hasHostDetailsApi: isZeroThirty,
+        cliUsesApiKeysGroup: isZeroThirty,
       });
     });
 

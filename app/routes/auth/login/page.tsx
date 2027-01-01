@@ -6,7 +6,13 @@ import Callout from "~/components/callout";
 import Code from "~/components/code";
 import Input from "~/components/input";
 import Link from "~/components/link";
-import { appConfigContext, authContext, jwtAuthContext, oidcContext } from "~/server/context";
+import {
+  appConfigContext,
+  authContext,
+  headscaleContext,
+  jwtAuthContext,
+  oidcContext,
+} from "~/server/context";
 import type { OidcError, OidcService } from "~/server/oidc/provider";
 import { useLiveData } from "~/utils/live-data";
 import log from "~/utils/log";
@@ -66,7 +72,12 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
   const isApiKeyLoginEnabled = !(isOidcConnectorEnabled && config.oidc?.disable_api_key_login);
   const oidcErrorCodes = oidcStatus?.state === "error" ? [oidcStatus.error.code] : [];
 
+  const apiKeyCommand = context.get(headscaleContext).capabilities.cliUsesApiKeysGroup
+    ? "headscale api keys create"
+    : "headscale apikeys create";
+
   return {
+    apiKeyCommand,
     isApiKeyLoginEnabled,
     isCookieSecureEnabled: config.server.cookie_secure,
     isOidcConnectorEnabled,
@@ -87,6 +98,7 @@ function logLoginOidcError(context: string, error: OidcError): void {
 
 export default function Page({ loaderData, actionData }: Route.ComponentProps) {
   const {
+    apiKeyCommand,
     isApiKeyLoginEnabled,
     isCookieSecureEnabled,
     isOidcConnectorEnabled,
@@ -186,9 +198,8 @@ export default function Page({ loaderData, actionData }: Route.ComponentProps) {
             label="API key"
             labelTooltip={
               <>
-                Create one by running{" "}
-                <Code className="whitespace-nowrap">headscale apikeys create</Code> on your
-                Headscale server.
+                Create one by running <Code className="whitespace-nowrap">{apiKeyCommand}</Code> on
+                your Headscale server.
               </>
             }
             name="api_key"

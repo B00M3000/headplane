@@ -16,8 +16,11 @@ of Headscale, so signing in with one grants full access to Headplane, with no
 role attached. The session ends when the key expires.
 
 ```bash
-headscale apikeys create --expiration 90d
+headscale api keys create --expiry 90d
 ```
+
+Before Headscale 0.30, the command is
+`headscale apikeys create --expiration 90d`.
 
 ## The server's key
 
@@ -28,8 +31,10 @@ their role and then makes the request with this key. The
 authentication and the agent don't start without it.
 
 ```bash
-headscale apikeys create --expiration 365d
+headscale api keys create --expiry 365d
 ```
+
+Before Headscale 0.30: `headscale apikeys create --expiration 365d`.
 
 ```yaml
 headscale:
@@ -49,7 +54,11 @@ new one.
 
 ## Rotating the server's key
 
-1. Create a new key with `headscale apikeys create --expiration 365d`.
+1. Create a new key with `headscale api keys create --expiry 365d`.
 2. Set it as `headscale.api_key` and restart Headplane.
-3. Find the old key's prefix with `headscale apikeys list`, then expire it with
-   `headscale apikeys expire --prefix <prefix>`.
+3. Find the old key's prefix with `headscale api keys list`, then revoke it with
+   `headscale api keys delete <prefix>`.
+
+Before Headscale 0.30, these are
+`headscale apikeys create --expiration 365d`, `headscale apikeys list` and
+`headscale apikeys expire --prefix <prefix>`.

@@ -3,7 +3,7 @@
 ## Upgrading
 
 - From Headscale 0.30, a saved ACL policy has to declare `tag:headplane-agent` under `tagOwners`, or a newly registering agent is refused. The same applies to any tag put on an auth key.
-- Before moving Headscale to 0.30, rename `oidc.allowed_users` to `oidc.allowed_emails` and `oidc.email_verified_required` to `oidc.require_verified_email` in its config, since it refuses to start with the old names. Restart Headplane after upgrading Headscale.
+- When upgrading Headscale to 0.30, stop it, rename `oidc.allowed_users` to `oidc.allowed_emails` and `oidc.email_verified_required` to `oidc.require_verified_email` in its config, then start the new version, which refuses the old names. Don't restart the old version with the new names: it ignores them, which leaves no email allowlist. Restart Headplane afterwards.
 - With Headscale 0.30, Headplane also calls `/api/headscale/v0` and `/api/v2`. If `headscale.url` goes through a proxy that only forwards `/api/v1`, add both.
 - Headplane's single sign-on now applies `oidc.allowed_emails`, and refuses everyone but the owner if an `oidc.allowed_*` value isn't a list.
 - DNS records are only read from and written to the file in Headscale's `dns.extra_records_path`. Records listed inline under `dns.extra_records` show as read-only, so move them into the file to keep editing them.

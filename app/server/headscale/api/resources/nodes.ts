@@ -1,4 +1,5 @@
 import type { HostInfo, Machine } from "~/types";
+import log from "~/utils/log";
 
 import type { Capabilities } from "../capabilities";
 import type { Transport } from "../transport";
@@ -186,12 +187,18 @@ export function makeNodeApi(
     api.hostDetails = async () => {
       const [nodes, { devices }] = await Promise.all([
         listV0(),
-        transport.request<{ devices: V2Device[] }>({
-          method: "GET",
-          path: "v2/tailnet/-/devices",
-          apiKey,
-          query: { fields: "all" },
-        }),
+        // Only NAT details come from v2, so version and OS don't depend on it.
+        transport
+          .request<{ devices: V2Device[] }>({
+            method: "GET",
+            path: "v2/tailnet/-/devices",
+            apiKey,
+            query: { fields: "all" },
+          })
+          .catch((error) => {
+            log.debug("api", "Couldn't read NAT details from Headscale: %o", error);
+            return { devices: [] as V2Device[] };
+          }),
       ]);
 
       // `lastSeen` is left out on purpose: both APIs report "now" for a

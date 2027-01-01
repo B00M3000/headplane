@@ -63,32 +63,43 @@ describe("a machine that never reported anything", () => {
   });
 });
 
-describe("API key checks", () => {
-  test("ask Headscale once per key until the answer is stale", async () => {
-    vi.useFakeTimers();
-    const { request, transport } = transportReplying(() => ({ apiKeys: [] }));
-    const verified = new Map<string, number>();
-    const verify = (key: string) => makeApiKeyApi(transport, capabilities, key, verified).verify();
+describe("a failing v2 API", () => {
+  test("leaves the version and OS from v0", async () => {
+    const { transport } = transportReplying(({ path }) => {
+      if (path !== "headscale/v0/nodes") throw new Error("v2 is down");
+      return { nodes: [{ nodeKey: "a", os: "linux", clientVersion: "1.90.0" }] };
+    });
 
-    await verify("one");
-    await verify("one");
-    await verify("two");
+    const details = await makeNodeApi(transport, capabilities, "key").hostDetails!();
+
+    expect(details.a).toMatchObject({ OS: "linux", IPNVersion: "1.90.0" });
+  });
+});
+
+describe("API key checks", () => {
+  test("share a request in flight, and ask again once it has answered", async () => {
+    const { request, transport } = transportReplying(() => ({ apiKeys: [] }));
+    const pending = new Map<string, Promise<void>>();
+    const verify = (key: string) => makeApiKeyApi(transport, capabilities, key, pending).verify();
+
+    await Promise.all([verify("one"), verify("one"), verify("two")]);
     expect(request).toHaveBeenCalledTimes(2);
 
-    vi.advanceTimersByTime(30_000);
     await verify("one");
     expect(request).toHaveBeenCalledTimes(3);
-    vi.useRealTimers();
   });
 
-  test("don't remember a refused key", async () => {
-    const { request, transport } = transportReplying(() => {
-      throw new Error("Unauthorized");
+  test("refuse a key Headscale stops accepting right after accepting it", async () => {
+    let revoked = false;
+    const { transport } = transportReplying(() => {
+      if (revoked) throw new Error("Unauthorized");
+      return { apiKeys: [] };
     });
     const api = makeApiKeyApi(transport, capabilities, "key", new Map());
 
+    await api.verify();
+    revoked = true;
+
     await expect(api.verify()).rejects.toThrow("Unauthorized");
-    await expect(api.verify()).rejects.toThrow("Unauthorized");
-    expect(request).toHaveBeenCalledTimes(2);
   });
 });

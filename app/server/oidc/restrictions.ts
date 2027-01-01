@@ -1,6 +1,8 @@
 // Headscale's oidc.allowed_* options, applied to Headplane's own sign-in the
 // way doOIDCAuthorization in Headscale's hscontrol/oidc.go applies them.
 
+import type { Headscale } from "~/server/headscale/api";
+
 export interface SignInRestrictions {
   allowedDomains: string[];
   allowedGroups: string[];
@@ -25,6 +27,26 @@ export function hasRestrictions(restrictions: SignInRestrictions): boolean {
     restrictions.allowedUsers.length > 0 ||
     restrictions.allowedEmails.length > 0 ||
     restrictions.malformedKeys.length > 0
+  );
+}
+
+// Whether unverified emails are refused. Each release reads only its own name
+// for the setting, and true is its default. Without a known version, go by what
+// the file has.
+export function requiresVerifiedEmail(
+  config: { emailVerifiedRequired?: boolean; requireVerifiedEmail?: boolean },
+  { version, capabilities }: Pick<Headscale, "version" | "capabilities">,
+): boolean {
+  if (!capabilities.signInCanRequireVerifiedEmail) return false;
+
+  const { emailVerifiedRequired, requireVerifiedEmail } = config;
+  if (version.unknown) {
+    const present = [emailVerifiedRequired, requireVerifiedEmail].filter((v) => v !== undefined);
+    return present.length === 0 || present.includes(true);
+  }
+
+  return (
+    (capabilities.oidcUsesAllowedEmails ? requireVerifiedEmail : emailVerifiedRequired) ?? true
   );
 }
 

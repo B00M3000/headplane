@@ -18,8 +18,7 @@ import { stringify } from "yaml";
 
 import { PASSWORD_HASH } from "./dex";
 import { startHeadplane, writeHeadplaneConfig } from "./headplane";
-import { freePort } from "./headscale";
-import { usesRenamedKeys } from "./headscale";
+import { freePort, usesRenamedKeys } from "./headscale";
 import { applyScenario } from "./scenario";
 import homelab from "./scenarios/homelab";
 import { createTailnet, type Tailnet } from "./tailnet";

@@ -11,7 +11,7 @@ import {
   headscaleLiveStoreContext,
   requestApiContext,
 } from "~/server/context";
-import { isDataUnauthorizedError } from "~/server/headscale/api/error-client";
+import { isDataUnauthorizedError, isDataWithApiError } from "~/server/headscale/api/error-client";
 import { usersResource } from "~/server/headscale/live-store";
 import { isUserPrincipal } from "~/server/web/auth";
 import { Capabilities } from "~/server/web/roles";
@@ -65,19 +65,19 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     // MARK: The session should stay valid if Headscale isn't healthy
     const isHealthy = await headscale.health();
     if (isHealthy) {
-      try {
-        await api.apiKeys.verify();
-      } catch (error) {
-        if (isDataUnauthorizedError(error)) {
-          const displayName = isUserPrincipal(principal)
-            ? principal.profile.name
-            : principal.displayName;
-          log.warn("auth", "Logging out %s due to expired API key", displayName);
-          return redirect("/login", {
-            headers: {
-              "Set-Cookie": await auth.destroySession(request),
-            },
-          });
+      // An API key user's key was checked above. Others use the server's key.
+      if (principal.kind !== "api_key") {
+        try {
+          await api.apiKeys.verify();
+        } catch (error) {
+          if (isDataUnauthorizedError(error)) {
+            log.warn("auth", "Logging out %s due to expired API key", principal.profile.name);
+            return redirect("/login", {
+              headers: {
+                "Set-Cookie": await auth.destroySession(request),
+              },
+            });
+          }
         }
       }
 
@@ -112,7 +112,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       isHealthy,
       user,
     };
-  } catch {
+  } catch (error) {
+    // A refused or rate limited key check isn't a reason to sign anyone out.
+    if (error instanceof Response) return error;
+    if (isDataWithApiError(error)) throw error;
+
     return redirect("/login", {
       headers: {
         "Set-Cookie": await auth.destroySession(request),

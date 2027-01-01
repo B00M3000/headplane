@@ -16,6 +16,13 @@ import { restrictionTypes, restrictionValue, type RestrictionType } from "./sche
 
 const labels = { domain: "Domain", group: "Group", user: "User" };
 
+function unknownVersion() {
+  return new ActionError(
+    "Headplane doesn't know which Headscale version this is, so it can't tell which setting to write. Check that Headscale is running and try again.",
+    503,
+  );
+}
+
 // The user list was renamed in Headscale 0.30, which exits on the old name, and
 // older releases ignore the new one. The name already in the file wins.
 function restrictionKey(
@@ -32,12 +39,7 @@ function restrictionKey(
   }
 
   if (userListKeys.length === 1) return userListKeys[0];
-  if (version.unknown) {
-    throw new ActionError(
-      "Headplane doesn't know which Headscale version this is, so it can't tell which setting to write. Check that Headscale is running and try again.",
-      503,
-    );
-  }
+  if (version.unknown) throw unknownVersion();
 
   return capabilities.oidcUsesAllowedEmails ? "allowed_emails" : "allowed_users";
 }
@@ -56,8 +58,9 @@ export const restrictionAction = createAction({
     // The config key behind a list and what's in it now.
     async function current(type: RestrictionType) {
       const oidc = config.getOIDCConfig();
+      // Headscale may have been upgraded since the version was last read.
       if (type === "user" && oidc?.userListKeys.length === 0) {
-        await headscale.refreshVersion();
+        if (!(await headscale.refreshVersion())) throw unknownVersion();
       }
 
       const key = restrictionKey(type, oidc?.userListKeys ?? [], headscale);
