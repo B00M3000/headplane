@@ -8,6 +8,8 @@ import { join } from "node:path";
 import tc from "testcontainers";
 import { stringify } from "yaml";
 
+import { gte, parseServerVersion } from "~/server/headscale/api/server-version";
+
 import type { HeadscaleVersion } from "./versions";
 
 export const HARNESS_LABEL = "me.tale.headplane.harness";
@@ -17,9 +19,8 @@ const CERT_DIR = join(tmpdir(), "headplane-harness-tls");
 export type StartedHeadscale = Awaited<ReturnType<typeof startHeadscale>>;
 
 // Headscale 0.30 renamed many keys and exits on the old names.
-function usesRenamedKeys(version: HeadscaleVersion) {
-  const [major, minor] = version.split(".").map(Number);
-  return major > 0 || minor >= 30;
+export function usesRenamedKeys(version: HeadscaleVersion) {
+  return gte(parseServerVersion(version), "0.30.0");
 }
 
 export function headscaleConfig(

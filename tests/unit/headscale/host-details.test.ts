@@ -18,8 +18,8 @@ describe("host details from Headscale 0.30", () => {
     const { transport } = transportReplying(({ path, query }) => {
       if (path !== "headscale/v0/nodes") return { devices: [] };
       return query?.pageToken === "next"
-        ? { nodes: [{ nodeKey: "b" }], nextPageToken: "" }
-        : { nodes: [{ nodeKey: "a" }], nextPageToken: "next" };
+        ? { nodes: [{ nodeKey: "b", os: "linux" }], nextPageToken: "" }
+        : { nodes: [{ nodeKey: "a", os: "linux" }], nextPageToken: "next" };
     });
 
     const details = await makeNodeApi(transport, capabilities, "key").hostDetails!();
@@ -48,6 +48,18 @@ describe("host details from Headscale 0.30", () => {
 
     expect(details.a.NetInfo).toEqual({ WorkingUDP: true });
     expect(details.a).not.toHaveProperty("lastSeen");
+  });
+});
+
+describe("a machine that never reported anything", () => {
+  test("has no host details", async () => {
+    const { transport } = transportReplying(({ path }) =>
+      path === "headscale/v0/nodes"
+        ? { nodes: [{ nodeKey: "a", os: "", clientVersion: "" }] }
+        : { devices: [] },
+    );
+
+    expect(await makeNodeApi(transport, capabilities, "key").hostDetails!()).toEqual({});
   });
 });
 

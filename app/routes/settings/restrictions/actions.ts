@@ -54,8 +54,12 @@ export const restrictionAction = createAction({
     }
 
     // The config key behind a list and what's in it now.
-    function current(type: RestrictionType) {
+    async function current(type: RestrictionType) {
       const oidc = config.getOIDCConfig();
+      if (type === "user" && oidc?.userListKeys.length === 0) {
+        await headscale.refreshVersion();
+      }
+
       const key = restrictionKey(type, oidc?.userListKeys ?? [], headscale);
       if (oidc?.malformedKeys.includes(key)) {
         throw new ActionError(
@@ -73,7 +77,11 @@ export const restrictionAction = createAction({
     }
 
     async function save(key: AllowedKey, values: string[]) {
-      await config.patch([{ path: `oidc.${key}`, value: values }]);
+      // An empty user list is dropped, not left behind under a name that a
+      // later Headscale refuses to start with.
+      const isEmptyUserList =
+        values.length === 0 && (key === "allowed_users" || key === "allowed_emails");
+      await config.patch([{ path: `oidc.${key}`, value: isEmptyUserList ? null : values }]);
       if (integration && !(await integration.onConfigChange(headscale))) {
         throw new ActionError(
           "Saved, but Headscale didn't come back after restarting. Check its logs.",
@@ -93,7 +101,7 @@ export const restrictionAction = createAction({
           return invalid({ value: value.errors.form });
         }
 
-        const { key, values } = current(input.type);
+        const { key, values } = await current(input.type);
         if (values.includes(value.data)) {
           return invalid({ value: `This ${input.type} is already in the list.` });
         }
@@ -105,7 +113,7 @@ export const restrictionAction = createAction({
     remove: {
       fields: { type: v.picklist(restrictionTypes), value: v.string() },
       async handler(input, { current, save }) {
-        const { key, values } = current(input.type);
+        const { key, values } = await current(input.type);
         if (!values.includes(input.value)) {
           throw new ActionError(`This ${input.type} isn't in the list.`);
         }

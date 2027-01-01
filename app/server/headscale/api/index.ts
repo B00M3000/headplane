@@ -35,6 +35,11 @@ const MIN_SUPPORTED_VERSION = "0.27.0";
 export interface Headscale {
   readonly version: ServerVersion;
   readonly capabilities: Capabilities;
+  /**
+   * Ask for the version again, for a change that depends on it. Headscale can be
+   * upgraded while Headplane runs. Keeps the last answer if it can't be reached.
+   */
+  refreshVersion(): Promise<void>;
   /** True if the Headscale server's `/health` endpoint returns 200. */
   health(): Promise<boolean>;
   /** Build an API client bound to a specific Headscale API key. */
@@ -143,6 +148,9 @@ export async function createHeadscale(opts: CreateHeadscaleOptions): Promise<Hea
     },
     get capabilities() {
       return capabilities;
+    },
+    refreshVersion: async () => {
+      await detectOnce();
     },
     health: () => transport.health(),
     client(apiKey) {

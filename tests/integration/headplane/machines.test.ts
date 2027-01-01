@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { loader as machineLoader } from "~/routes/machines/machine";
 import { machineAction } from "~/routes/machines/machine-actions";
 import { loader as machinesLoader } from "~/routes/machines/overview";
+import { gte, parseServerVersion } from "~/server/headscale/api/server-version";
 import type { Machine } from "~/types";
 import type { ActionResult } from "~/utils/form";
 
@@ -196,7 +197,7 @@ describe("machine tags on a real tailnet", () => {
 
 describe.for(testedVersions())("machine owners and expiry on Headscale %s", (version) => {
   const ownersAreImmutable = version !== "0.27.1";
-  const canDisableExpiry = version.startsWith("0.29.") || version.startsWith("0.30.");
+  const canDisableExpiry = gte(parseServerVersion(version), "0.29.0");
   let tailnet: Tailnet;
   let app: TestApp;
   let owner: string;

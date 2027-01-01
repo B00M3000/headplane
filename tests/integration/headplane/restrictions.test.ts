@@ -7,7 +7,7 @@ import { loader as oidcStart } from "~/routes/auth/oidc-start";
 import { restrictionAction } from "~/routes/settings/restrictions/actions";
 
 import { HEADPLANE_URL, headscaleOidc, startTailnetDex } from "../../harness/dex";
-import { HARNESS_LABEL } from "../../harness/headscale";
+import { HARNESS_LABEL, usesRenamedKeys } from "../../harness/headscale";
 import { createTailnet, type Tailnet } from "../../harness/tailnet";
 import { testedVersions } from "../../harness/versions";
 import { statusOf, type TestApp } from "../../support/app";
@@ -149,7 +149,7 @@ describe.for(testedVersions())("sign-in restrictions on Headscale %s", (version)
     expect(
       statusOf(await restriction({ intent: "add", type: "user", value: "alice@allowed.test" })),
     ).toBe(200);
-    const written = version.startsWith("0.30.") ? "allowed_emails:" : "allowed_users:";
+    const written = usesRenamedKeys(version) ? "allowed_emails:" : "allowed_users:";
     expect(await readFile(tailnet.server.configPath, "utf8")).toContain(written);
 
     await expectRefused("user-outsider", "mallory@other.test");

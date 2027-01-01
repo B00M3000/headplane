@@ -63,7 +63,10 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
   const restrictions = oidcConfig && {
     ...oidcConfig,
     requireVerifiedEmail:
-      headscale.capabilities.signInCanRequireVerifiedEmail && oidcConfig.emailVerifiedRequired,
+      headscale.capabilities.signInCanRequireVerifiedEmail &&
+      (headscale.capabilities.oidcUsesAllowedEmails
+        ? oidcConfig.requireVerifiedEmail
+        : oidcConfig.emailVerifiedRequired),
   };
   const isRestricted = restrictions !== undefined && hasRestrictions(restrictions);
 

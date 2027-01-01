@@ -197,11 +197,16 @@ export function makeNodeApi(
       // `lastSeen` is left out on purpose: both APIs report "now" for a
       // connected machine, which would make every poll look like a change.
       const netInfo = new Map(devices.map((d) => [d.nodeKey, netInfoFromDevice(d)]));
+      // A machine that never connected has empty values, which are left out.
       return Object.fromEntries(
-        nodes.map((node) => [
-          node.nodeKey,
-          { IPNVersion: node.clientVersion, OS: node.os, NetInfo: netInfo.get(node.nodeKey) },
-        ]),
+        nodes.flatMap((node) => {
+          const details: HostInfo = {
+            IPNVersion: node.clientVersion || undefined,
+            OS: node.os || undefined,
+            NetInfo: netInfo.get(node.nodeKey),
+          };
+          return Object.values(details).some(Boolean) ? [[node.nodeKey, details]] : [];
+        }),
       );
     };
   }

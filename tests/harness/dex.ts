@@ -1,6 +1,7 @@
 import tc from "testcontainers";
 import { Agent, request } from "undici";
 
+import { usesRenamedKeys } from "./headscale";
 import type { Tailnet } from "./tailnet";
 import { DEX_IMAGE, type HeadscaleVersion } from "./versions";
 import { waitFor } from "./wait";
@@ -56,7 +57,7 @@ export function headscaleOidc(version: HeadscaleVersion) {
       client_id: "headscale",
       client_secret: "headscale-secret",
       // Dex joins the tailnet's network after Headscale starts.
-      ...(version.startsWith("0.30.")
+      ...(usesRenamedKeys(version)
         ? { require_provider_at_startup: false }
         : { only_start_if_oidc_is_available: false }),
     },

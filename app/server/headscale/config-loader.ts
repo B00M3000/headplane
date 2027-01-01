@@ -34,7 +34,10 @@ interface OIDCConfigView {
   userListKeys: UserListKey[];
   // `allowed_*` keys whose value isn't a list of strings.
   malformedKeys: AllowedKey[];
+  // `email_verified_required` before Headscale 0.30, `require_verified_email`
+  // since. Each release ignores or refuses the other name.
   emailVerifiedRequired: boolean;
+  requireVerifiedEmail: boolean;
 }
 
 export type UserListKey = "allowed_users" | "allowed_emails";
@@ -122,9 +125,8 @@ const oidcConfigSchema = v.object({
   allowed_groups: v.optional(v.unknown()),
   allowed_users: v.optional(v.unknown()),
   allowed_emails: v.optional(v.unknown()),
-  // Renamed to `require_verified_email` in Headscale 0.30.
-  email_verified_required: v.optional(v.fallback(goBooleanSchema, true)),
-  require_verified_email: v.optional(v.fallback(goBooleanSchema, true)),
+  email_verified_required: v.optional(v.fallback(goBooleanSchema, true), true),
+  require_verified_email: v.optional(v.fallback(goBooleanSchema, true), true),
 });
 const rawOIDCConfigSchema = v.fallback(
   v.object({
@@ -240,7 +242,6 @@ function getOIDCConfig(config: HeadscaleConfigState): OIDCConfigView | undefined
     return [];
   }
 
-  const { email_verified_required: oldFlag, require_verified_email: newFlag } = fields;
   return {
     issuer: fields.issuer,
     allowedDomains: list("allowed_domains"),
@@ -251,9 +252,8 @@ function getOIDCConfig(config: HeadscaleConfigState): OIDCConfigView | undefined
       (key) => fields[key] !== undefined,
     ),
     malformedKeys,
-    // Required unless the file only turns it off.
-    emailVerifiedRequired:
-      oldFlag === undefined && newFlag === undefined ? true : oldFlag === true || newFlag === true,
+    emailVerifiedRequired: fields.email_verified_required,
+    requireVerifiedEmail: fields.require_verified_email,
   };
 }
 

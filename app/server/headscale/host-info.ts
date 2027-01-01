@@ -34,7 +34,7 @@ export async function lookupHostInfo(
     result[nodeKey] = {
       ...detail,
       ...own,
-      NetInfo: own?.NetInfo ?? detail.NetInfo,
+      NetInfo: own?.NetInfo || detail.NetInfo ? { ...detail.NetInfo, ...own?.NetInfo } : undefined,
     };
   }
 

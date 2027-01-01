@@ -2,6 +2,7 @@
 
 ## Upgrading
 
+- Before moving Headscale to 0.30, rename `oidc.allowed_users` to `oidc.allowed_emails` and `oidc.email_verified_required` to `oidc.require_verified_email` in its config, since it refuses to start with the old names. Restart Headplane after upgrading Headscale.
 - With Headscale 0.30, Headplane also calls `/api/headscale/v0` and `/api/v2`. If `headscale.url` goes through a proxy that only forwards `/api/v1`, add both.
 - Headplane's single sign-on now applies `oidc.allowed_emails`, and refuses everyone but the owner if an `oidc.allowed_*` value isn't a list.
 - DNS records are only read from and written to the file in Headscale's `dns.extra_records_path`. Records listed inline under `dns.extra_records` show as read-only, so move them into the file to keep editing them.
