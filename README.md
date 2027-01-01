@@ -1,3 +1,30 @@
+# Headplane fork
+
+**This is an unofficial fork of [tale/headplane](https://github.com/tale/headplane).**
+It goes with an [unofficial fork of Headscale](https://github.com/B00M3000/headscale)
+and is meant to add features ahead of upstream. The app does not differ from
+upstream's yet.
+
+Planned, and not built yet:
+
+- Support for Headscale 0.30.
+- A connectors dashboard for the machines that offer subnet routes or exit nodes.
+
+**Container images** will be published at `ghcr.io/b00m3000/headplane`. None have
+been published yet.
+
+Fork releases will be based on upstream releases and tagged `vX.Y.Z-fork.N`. There
+are none yet, and the `main` branch can include upstream changes that are not in any
+release.
+
+Upstream's maintainers do not support this fork. Please do not report problems with
+the fork's changes to them.
+
+The rest of this page is upstream's README. Its links and builds are those of
+upstream.
+
+---
+
 # Headplane
 
 > A feature-complete web UI for [Headscale](https://headscale.net)
