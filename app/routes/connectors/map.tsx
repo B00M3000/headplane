@@ -51,16 +51,29 @@ function useMapView() {
     ? new URLSearchParams(navigation.location.search)
     : undefined;
   const view = parseView(next ?? searchParams);
-  if (!next && typed?.key === key) view.query = typed.query;
+  if (typed?.key === key) view.query = typed.query;
+
+  // The search box keeps its own text, so it starts over when the query changes
+  // in another way than by typing.
+  const [box, setBox] = useState({ id: 0, query: view.query });
+  if (box.query !== view.query) setBox({ id: box.id + 1, query: view.query });
+
+  function change(changes: Partial<MapView>) {
+    const changed = { ...view, ...changes };
+    setTyped({ key, query: changed.query });
+    void navigate({ search: formatView(changed) }, { preventScrollReset: true });
+  }
 
   return {
-    key,
+    boxId: box.id,
     view,
-    change(changes: Partial<MapView>) {
-      void navigate({ search: formatView({ ...view, ...changes }) }, { preventScrollReset: true });
-    },
-    // Navigating on each keystroke would reload the map and cancel live updates.
+    change,
     search(query: string) {
+      setBox({ id: box.id, query });
+      // The address about to be opened has to include the text too.
+      if (next) return change({ query });
+
+      // Navigating on each keystroke would reload the map and cancel live updates.
       setTyped({ key, query });
       const url = new URL(window.location.href);
       url.search = formatView({ ...view, query });
@@ -72,7 +85,7 @@ function useMapView() {
 export default function Page({
   loaderData: { destinations, machines, reachable, writable },
 }: Route.ComponentProps) {
-  const { key, view, change, search } = useMapView();
+  const { boxId, view, change, search } = useMapView();
   const tableRef = useRef<HTMLDivElement>(null);
   const { filter, query, route, machine, isExpanded } = view;
   const { counts, total, hasSelection, shown, hidden, rows } = useMemo(
@@ -123,7 +136,7 @@ export default function Page({
             <div className="max-sm:w-full sm:ml-auto">
               <MachineSearch
                 initialQuery={query}
-                key={key}
+                key={boxId}
                 label="Search routes and machines"
                 onSearch={search}
                 placeholder="Search by route or machine"
