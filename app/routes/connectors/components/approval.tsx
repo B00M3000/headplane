@@ -1,26 +1,12 @@
+import { useLayoutEffect, useRef } from "react";
 import { useFetcher, useFetchers } from "react-router";
 
+import Button from "~/components/button";
 import Switch from "~/components/switch";
 import type { ActionResult } from "~/utils/form";
 
-interface ApprovalProps {
-  nodeId: string;
-  route: string;
-  label: string;
-  approved: boolean;
-  disabled?: boolean;
-  onRevoke: () => void;
-}
-
 // Posts to the machine's own page, whose action checks `write_machines`.
-export default function Approval({
-  nodeId,
-  route,
-  label,
-  approved,
-  disabled,
-  onRevoke,
-}: ApprovalProps) {
+function useApproval(nodeId: string, route: string) {
   const fetcher = useFetcher<ActionResult>();
   const submitted = fetcher.formData?.get("enabled");
   // Each change replaces the machine's whole list of approved routes, so a
@@ -28,8 +14,6 @@ export default function Approval({
   const isSaving = useFetchers().some((other) => other.formData?.get("node_id") === nodeId);
 
   function submit(enabled: boolean) {
-    if (!enabled) onRevoke();
-
     const form = new FormData();
     form.set("intent", "update_routes");
     form.set("node_id", nodeId);
@@ -41,19 +25,90 @@ export default function Approval({
     fetcher.submit(form, { method: "POST", action: `/machines/${nodeId}` });
   }
 
+  return {
+    error: fetcher.data?.ok === false && (
+      <span className="text-bad text-xs" role="alert">
+        {fetcher.data.errors.form ?? "Couldn't update routes."}
+      </span>
+    ),
+    isSaving,
+    submit,
+    submitted: submitted ? submitted === "true" : undefined,
+  };
+}
+
+interface ApprovalProps {
+  nodeId: string;
+  route: string;
+  label: string;
+  approved: boolean;
+  disabled?: boolean;
+  onRevoke: () => void;
+}
+
+export default function Approval({
+  nodeId,
+  route,
+  label,
+  approved,
+  disabled,
+  onRevoke,
+}: ApprovalProps) {
+  const { error, isSaving, submit, submitted } = useApproval(nodeId, route);
+
   return (
     <div className="flex shrink-0 items-center gap-2">
-      {fetcher.data?.ok === false && (
-        <span className="text-bad text-xs" role="alert">
-          {fetcher.data.errors.form ?? "Couldn't update routes."}
-        </span>
-      )}
+      {error}
       <Switch
-        checked={submitted ? submitted === "true" : approved}
+        checked={submitted ?? approved}
         disabled={disabled || isSaving}
         label={label}
-        onCheckedChange={submit}
+        onCheckedChange={(enabled) => {
+          if (!enabled) onRevoke();
+          submit(enabled);
+        }}
       />
+    </div>
+  );
+}
+
+interface ApproveButtonProps {
+  nodeId: string;
+  route: string;
+  name: string;
+  routeName: string;
+  // Called once the button is gone while it had focus.
+  onFocusLost: () => void;
+}
+
+// Only offers approval, for where a machine leaves the list once approved.
+export function ApproveButton({ nodeId, route, name, routeName, onFocusLost }: ApproveButtonProps) {
+  const { error, isSaving, submit, submitted } = useApproval(nodeId, route);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const onFocusLostRef = useRef(onFocusLost);
+  onFocusLostRef.current = onFocusLost;
+
+  useLayoutEffect(() => {
+    const button = buttonRef.current;
+    return () => {
+      if (document.activeElement === button) requestAnimationFrame(() => onFocusLostRef.current());
+    };
+  }, []);
+
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <Button
+        // Another change to the same machine has to finish first.
+        disabled={isSaving && !submitted}
+        onClick={() => submit(true)}
+        pending={submitted}
+        ref={buttonRef}
+        size="sm"
+      >
+        Approve {name}
+        <span className="sr-only"> for {routeName}</span>
+      </Button>
+      {error}
     </div>
   );
 }

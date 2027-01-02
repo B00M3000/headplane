@@ -1,5 +1,9 @@
 # Next
 
+## Changes
+
+- The **Connectors** page has a **Map** view: every subnet route and exit node on one side, the machines that offer them on the other, and lines that show which machine serves each one, which is on standby, what's unavailable and what needs approval. Filter, search or select an item to narrow down the map and the table below it, and share the address to show someone else the same view. Waiting routes can be approved from the table.
+
 # 0.8.4-fork.1 (January 2, 2027)
 
 > This is a beta release. Please report any issues you encounter.

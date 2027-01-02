@@ -31,6 +31,7 @@ export default [
 
     ...prefix("/connectors", [
       index("routes/connectors/overview.tsx"),
+      route("/map", "routes/connectors/map.tsx"),
       route("/:id", "routes/connectors/connector.tsx"),
     ]),
 

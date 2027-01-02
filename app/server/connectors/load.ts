@@ -12,7 +12,7 @@ import { nodesResource } from "~/server/headscale/live-store";
 import { Capabilities } from "~/server/web/roles";
 import { isNoExpiry } from "~/utils/node-info";
 
-import { buildConnectors, type Connector } from "./status";
+import { buildConnectors, buildDestinations, type Connector } from "./status";
 
 // What the pages show about a machine that hosts a connector.
 export interface ConnectorMachine {
@@ -40,7 +40,8 @@ export async function loadConnectors(request: Request, context: Readonly<RouterC
     headscale.health(),
   ]);
 
-  const connectors: Connector[] = buildConnectors(nodes, { reachable, now: Date.now() });
+  const options = { reachable, now: Date.now() };
+  const connectors: Connector[] = buildConnectors(nodes, options);
 
   const hostIds = new Set(connectors.flatMap((connector) => connector.nodeIds));
   const hosts = nodes.filter((node) => hostIds.has(node.id));
@@ -69,6 +70,7 @@ export async function loadConnectors(request: Request, context: Readonly<RouterC
 
   return {
     connectors,
+    destinations: buildDestinations(nodes, options),
     machines,
     reachable,
     writable: auth.can(principal, Capabilities.write_machines),

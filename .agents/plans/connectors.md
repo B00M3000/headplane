@@ -8,15 +8,22 @@ with a Headscale fork, `B00M3000/headscale`.
 It holds the owner's decisions, the order, the status of every step and the working rules.
 This file has the details for the Headplane steps, H1 to H6 and S8.
 
-Last updated 2026-12-31. **Nothing here has been built yet.** Code references are to this
-repository at `6cc25bb` and to Headscale at `ecb3f7a0b`. They come from reading, not from
-running anything.
+Last updated 2027-01-02. Code references in the plan are to this repository at `6cc25bb` and
+to Headscale at `ecb3f7a0b`, before any of it was built.
+
+- [x] H1. Mark the repository as a fork
+- [x] H2. Support Headscale 0.30
+- [x] H3. Connectors list and detail pages
+- [x] H4. Routes map (done once the pull request that ticks this box is merged)
+- [ ] H5. Whole-tailnet map
+- [ ] H6. "Add connector" wizard
+- [ ] S8. Services page
 
 ## Rules that matter most here
 
 - **Ask the owner before** starting a step they have not approved yet, merging, pushing a
-  tag, publishing an image, or turning workflows on or off. As of 2026-12-31 they have not
-  approved any step.
+  tag, publishing an image, or turning workflows on or off. As of 2027-01-02 they have
+  approved H1 to H4.
 - `gh pr create` targets upstream by default. Always pass `--repo B00M3000/headplane`.
 - **Do not push a `v*` tag until `lifecycle.yaml` is turned off** (H1). It reads upstream's
   issue numbers from commit messages, then labels and comments on whatever has the same
@@ -138,6 +145,10 @@ Say on the page that healthy means "connected to Headscale", not "the applicatio
 ## H4. Routes map
 
 The first version the owner can use ends here.
+
+Built as the **Map** view of the Connectors page, at `/connectors/map`. Destinations come from
+`buildDestinations` in `app/server/connectors/status.ts`, places and lines from
+`app/routes/connectors/map-layout.ts`, and filters and the address from `map-view.ts` beside it.
 
 ```
  [All 12] [Subnets 6] [Exit nodes 2] [Needs approval 1]     Search...

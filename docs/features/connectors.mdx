@@ -11,6 +11,33 @@ Machines approved for the same route are shown together as one connector, and al
 form one pool. A route that a machine advertises but that isn't approved yet is listed under that
 machine. Nothing is stored: the list follows what Headscale reports.
 
+## Map
+
+**Map**, next to **List**, shows the whole network in one picture at `/connectors/map`. Destinations are
+on the left and machines on the right. Unlike in the list, each subnet appears once, with every machine
+that advertises it or is approved for it. All exit nodes lead to one destination, **Internet**.
+
+| Line          | Meaning                                                                                        |
+| ------------- | ---------------------------------------------------------------------------------------------- |
+| Solid green   | The machine serves the route. Every available exit node does, since each device picks its own. |
+| Dashed grey   | The machine is on standby, and takes over when the serving one goes away.                      |
+| Dotted amber  | The machine advertises the route, but it isn't approved yet.                                   |
+| Red with an X | The machine is approved but offline, expired or no longer advertising the route.               |
+| Dotted grey   | Headscale can't be reached, so the state isn't known.                                          |
+
+- Point at a destination or a machine to highlight its lines. Select it to show only its rows in the
+  table below the map. Select it again, or choose **Clear selection**, to go back.
+- The filters and the search apply to the map and the table. Each number counts destinations, except for
+  **Exit nodes**, which counts machines.
+- The first 25 destinations are shown until **Show all** is chosen. A selected item is always shown.
+- The address holds the filter, search and selection, so it can be bookmarked or shared.
+- **Approve** in the table approves a waiting route. To take an approval back, open the destination's
+  connector from the same table.
+
+When a backup takes over, its line moves to the new machine while the page is open. The map doesn't show
+traffic, latency or whether a connection is relayed, because Headscale doesn't report them. On phones,
+the table is shown as cards without the picture.
+
 ## Status
 
 A machine is available for a route when it advertises the route, is approved for it, is online and its

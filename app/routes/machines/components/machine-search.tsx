@@ -6,10 +6,17 @@ import cn from "~/utils/cn";
 
 interface MachineSearchProps {
   initialQuery: string;
+  label?: string;
+  placeholder?: string;
   onSearch: (query: string) => void;
 }
 
-export function MachineSearch({ initialQuery, onSearch }: MachineSearchProps) {
+export function MachineSearch({
+  initialQuery,
+  label = "Search machines",
+  placeholder = "Search by name or IP",
+  onSearch,
+}: MachineSearchProps) {
   const [query, setQuery] = useState(initialQuery);
 
   function search(value: string) {
@@ -22,11 +29,11 @@ export function MachineSearch({ initialQuery, onSearch }: MachineSearchProps) {
       <Search className="text-faint pointer-events-none absolute top-1/2 left-2.5 z-10 size-3.5 -translate-y-1/2" />
       <Input
         className="[&_input]:pl-8"
-        label="Search machines"
+        label={label}
         labelHidden
         maxLength={100}
         onChange={search}
-        placeholder="Search by name or IP"
+        placeholder={placeholder}
         value={query}
       />
       {query && (
