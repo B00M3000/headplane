@@ -2,20 +2,20 @@
 
 **This is an unofficial fork of [tale/headplane](https://github.com/tale/headplane).**
 It goes with an [unofficial fork of Headscale](https://github.com/B00M3000/headscale)
-and is meant to add features ahead of upstream. The app does not differ from
-upstream's yet.
-
-Planned, and not built yet:
+and adds features ahead of upstream:
 
 - Support for Headscale 0.30.
-- A connectors dashboard for the machines that offer subnet routes or exit nodes.
+- A **Connectors** page for subnet routers and exit nodes, with their status and
+  routes.
+- A menu on each machine's address that copies its short name, full domain or IP
+  addresses.
 
-**Container images** will be published at `ghcr.io/b00m3000/headplane`. None have
-been published yet.
+**Container images** are published at `ghcr.io/b00m3000/headplane`. See
+[Releases](https://github.com/B00M3000/headplane/releases) for the versions and their
+upgrade notes.
 
-Fork releases will be based on upstream releases and tagged `vX.Y.Z-fork.N`. There
-are none yet, and the `main` branch can include upstream changes that are not in any
-release.
+Releases are tagged `vX.Y.Z-fork.N`, where `X.Y.Z` is the upstream release they
+follow. They can include upstream changes that upstream hasn't released yet.
 
 Upstream's maintainers do not support this fork. Please do not report problems with
 the fork's changes to them.

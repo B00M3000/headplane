@@ -22,7 +22,7 @@ The first release of this fork. It's built on upstream's `main`, 80 commits afte
 - Auditors and viewers can no longer change the tags, routes, key expiry or owner of their own machines. Give anyone who needs to a role that manages machines, such as IT admin.
 - With `oidc.disable_api_key_login`, API keys are refused while single sign-on works. Anyone who still signs in with an API key needs an SSO account instead.
 - When upgrading from 0.7.0 or older, check `server.data_path` for capital letters. Those versions lowercased it, so the data is in the lowercase directory. Point the option there before starting this version. Otherwise Headplane starts with an empty database, and the first person to sign in with single sign-on becomes its owner.
-- When upgrading from 0.6.3 or older, note who has the auditor role. The upgrade turns auditors into members, so give them the role again on the **Users** page. Other roles are kept.
+- When upgrading from 0.6.3 or older, everyone keeps their role, auditors included. Auditors that an earlier upgrade already turned into members stay members, so give them the role again on the **Users** page.
 - When upgrading from 0.6.3 or older, remove `integration.agent.cache_ttl` or check its value. It's in milliseconds and sets how often the agent syncs, so a value such as `60` syncs many times a second.
 - When upgrading from 0.6.3 or older, everyone has to sign in again.
 
@@ -78,6 +78,7 @@ The first release of this fork. It's built on upstream's `main`, 80 commits afte
 - Signing in works again when a session cookie can't be read, or when a proxy in front of Headscale refuses the API key check. The sign-in page also keeps its message when it ends an old session.
 - With `oidc.disable_api_key_login`, signing out of a session that has already ended shows the signed-out page instead of starting single sign-on.
 - An error from Headscale during **Sync now** shows on the Agent page instead of replacing it.
+- Auditors keep their role when upgrading from 0.6.3 or older. Previously the upgrade turned them into members, without access to the dashboard.
 - API key sign-ins now have their key checked on every signed-in page and action.
 - Searching the machines list no longer lags or drops letters while typing. Every keystroke used to reload the list from Headscale, which was slowest on large tailnets, and added a step to the browser's history (closes [#692](https://github.com/tale/headplane/issues/692)).
 - The agent no longer crashes when Headscale sends it a machine without an address, such as one whose stored address is outside Headscale's current prefixes. It skips that machine and keeps syncing the rest (closes [#728](https://github.com/tale/headplane/issues/728)).
