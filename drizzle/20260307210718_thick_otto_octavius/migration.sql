@@ -20,4 +20,4 @@ UPDATE `users` SET `role` = 'owner' WHERE `caps` = 65535;--> statement-breakpoin
 UPDATE `users` SET `role` = 'admin' WHERE `caps` = 32767;--> statement-breakpoint
 UPDATE `users` SET `role` = 'network_admin' WHERE `caps` = 30015;--> statement-breakpoint
 UPDATE `users` SET `role` = 'it_admin' WHERE `caps` = 8171;--> statement-breakpoint
-UPDATE `users` SET `role` = 'auditor' WHERE `caps` = 66859;
+UPDATE `users` SET `role` = 'auditor' WHERE `caps` IN (1323, 66859);
