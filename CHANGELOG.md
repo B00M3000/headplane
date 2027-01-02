@@ -1,5 +1,9 @@
 # Next
 
+# 0.8.4-fork.2 (January 2, 2027)
+
+> This is a beta release. Please report any issues you encounter.
+
 This release adds a map of every route to the **Connectors** page, and warns before an approval that can move a route.
 
 ## Upgrading
@@ -11,6 +15,8 @@ This release adds a map of every route to the **Connectors** page, and warns bef
 
 - The **Connectors** page has a **Map** view: every subnet route and exit node on one side, the machines that offer them on the other, and lines that show which machine serves each one, which is on standby, what's unavailable and what needs approval. Filter, search or select an item to narrow down the map and the table below it, and share the address to show someone else the same view. Waiting routes can be approved from the table.
 - Where approving a machine can move a subnet route away from the machine that serves it now, the map's table and the connector's page say so, such as **May take over from gw-1**. This is how Headscale 0.30 and newer choose the machine: of those available, the one connected the longest serves the route.
+
+---
 
 # 0.8.4-fork.1 (January 2, 2027)
 
