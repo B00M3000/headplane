@@ -1,19 +1,26 @@
 # Next
 
+The first release of this fork. It's built on upstream's `main`, 80 commits after 0.8.4, so it also has changes upstream hasn't released yet. When upgrading from a version before 0.8.4, follow the Upgrading sections of the releases in between too, oldest first.
+
 ## Upgrading
 
+- Change the image to `ghcr.io/b00m3000/headplane:0.8.4-fork.1`. Releases of this fork aren't published as `ghcr.io/tale/headplane`.
 - From Headscale 0.30, a saved ACL policy has to declare `tag:headplane-agent` under `tagOwners`, or a newly registering agent is refused. The same applies to any tag put on an auth key.
-- When upgrading Headscale to 0.30, stop it, rename `oidc.allowed_users` to `oidc.allowed_emails` and `oidc.email_verified_required` to `oidc.require_verified_email` in its config, then start the new version, which refuses the old names. Don't restart the old version with the new names: it ignores them, which leaves no email allowlist. Restart Headplane afterwards.
-- With Headscale 0.30, Headplane also calls `/api/headscale/v0` and `/api/v2`. If `headscale.url` goes through a proxy that only forwards `/api/v1`, add both.
+- When upgrading Headscale to 0.30, stop it, rename `oidc.allowed_users` to `oidc.allowed_emails`, `oidc.email_verified_required` to `oidc.require_verified_email` and `oidc.only_start_if_oidc_is_available` to `oidc.require_provider_at_startup` in its config, then start the new version, which refuses the old names. Don't restart the old version with the new names: it ignores them, which leaves no email allowlist. Restart Headplane afterwards.
+- With Headscale 0.30, Headplane also calls `/api/headscale/v0` and `/api/v2`. If `headscale.url` goes through a proxy that only forwards `/api/v1`, add both, and `/health` and `/version`. Without `/health`, Headplane says it can't reach Headscale.
 - Check that every `oidc.allowed_*` value in Headscale's config is a list, and that `oidc.allowed_emails` names everyone who should sign in. Headplane's single sign-on now applies `allowed_emails`, and refuses everyone but the owner if a value isn't a list.
 - DNS records are only read from and written to the file in Headscale's `dns.extra_records_path`. Records listed inline under `dns.extra_records` show as read-only, so move them into the file to keep editing them.
 - The `proc` and `kubernetes` integrations now restart Headscale instead of reloading it, so Headscale needs a supervisor that brings it back: systemd with `Restart=always`, which Headscale's own unit and the NixOS module already set, or the kubelet.
 - Enabling more than one integration now turns them all off, with an error in the log. Keep one.
 - After signing in with single sign-on, only owners, admins and IT admins can pick which Headscale user their account links to. Everyone else links automatically or is linked from the **Users** page.
 - Builds no longer read `__INTERNAL_PREFIX`. If a build used it to serve Headplane somewhere other than `/admin`, set `server.base_path` to that path instead.
-- Headplane's single sign-on now applies Headscale's `oidc.allowed_domains`, `oidc.allowed_groups` and `oidc.allowed_users` whenever Headplane can read Headscale's config. Check that everyone who signs in to Headplane passes them. With `allowed_groups`, add `groups` to Headplane's `oidc.scope` if the provider only sends that claim when asked, or nobody but the owner gets in.
+- Headplane's single sign-on now applies Headscale's `oidc.allowed_domains`, `oidc.allowed_groups` and `oidc.allowed_users` whenever Headplane can read Headscale's config. Check that everyone who signs in to Headplane passes them. With `allowed_groups`, add `groups` to Headplane's `oidc.scope` if the provider only sends that claim when asked, or nobody but the owner gets in. With a list of domains or emails, accounts whose email the provider doesn't mark as verified are refused too, unless Headscale's `oidc.require_verified_email` is `false`.
 - Auditors and viewers can no longer change the tags, routes, key expiry or owner of their own machines. Give anyone who needs to a role that manages machines, such as IT admin.
 - With `oidc.disable_api_key_login`, API keys are refused while single sign-on works. Anyone who still signs in with an API key needs an SSO account instead.
+- When upgrading from 0.7.0 or older, check `server.data_path` for capital letters. Those versions lowercased it, so the data is in the lowercase directory. Point the option there before starting this version. Otherwise Headplane starts with an empty database, and the first person to sign in with single sign-on becomes its owner.
+- When upgrading from 0.6.3 or older, note who has the auditor role. The upgrade turns auditors into members, so give them the role again on the **Users** page. Other roles are kept.
+- When upgrading from 0.6.3 or older, remove `integration.agent.cache_ttl` or check its value. It's in milliseconds and sets how often the agent syncs, so a value such as `60` syncs many times a second.
+- When upgrading from 0.6.3 or older, everyone has to sign in again.
 
 ## Changes
 
