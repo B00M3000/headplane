@@ -124,7 +124,8 @@ export function ApproveButton({
         <span className="sr-only"> for {routeName}</span>
       </Button>
       {note && (
-        <span className="text-muted text-xs break-words" id={noteId}>
+        // On a phone's card it wraps to the button's width, to leave room for the route.
+        <span className="text-muted text-xs break-words max-md:w-0 max-md:min-w-full" id={noteId}>
           {note}
         </span>
       )}
