@@ -9,11 +9,8 @@ import cn from "~/utils/cn";
 import { EXIT, routeLabel } from "../labels";
 import { findTakeovers, layoutMap, ROW, type MapLine, type Takeover } from "../map-layout";
 import { destinationName, machineName, machineStates } from "../map-view";
-import { CANVAS, Legend, Lines } from "./lines";
+import { CANVAS, Legend, Lines, MOVE_MS, MovingLine } from "./lines";
 import StatusBadge from "./status-badge";
-
-// As long as the `takeover` animation.
-const TAKEOVER_MS = 1000;
 
 export interface MapItem {
   kind: "route" | "machine";
@@ -46,7 +43,7 @@ function useTakeovers(destinations: ConnectorRoute[]) {
 
   useLayoutEffect(() => {
     if (takeovers.length === 0) return;
-    const timer = setTimeout(() => setTakeovers([]), TAKEOVER_MS);
+    const timer = setTimeout(() => setTakeovers([]), MOVE_MS);
     return () => clearTimeout(timer);
   }, [takeovers]);
 
@@ -78,8 +75,8 @@ export default function RouteMap({
 
   const moving = takeovers.flatMap(({ route, oldId, newId }) => {
     const line = layout.lines.find((other) => other.route === route && other.nodeId === newId);
-    const oldY = layout.machines.find(({ nodeId }) => nodeId === oldId)?.y;
-    return line ? [{ ...line, oldY: oldY ?? line.to }] : [];
+    const oldTo = layout.machines.find(({ nodeId }) => nodeId === oldId)?.y;
+    return line ? [{ ...line, oldTo: oldTo ?? line.to }] : [];
   });
 
   function itemProps(item: MapItem) {
@@ -88,8 +85,7 @@ export default function RouteMap({
       "aria-pressed": isSelected,
       className: cn(
         "focus-ring border-line-strong bg-surface hover:bg-hover flex w-full border text-left",
-        // Room for the header and the selection bar, which cover the edges.
-        "scroll-my-20 transition-opacity duration-150 motion-reduce:transition-none",
+        "transition-opacity duration-150 motion-reduce:transition-none",
         isSelected && "border-accent bg-accent-subtle hover:bg-accent-subtle",
         isItemFaded(item.kind, item.id) && "opacity-35",
       ),
@@ -102,6 +98,7 @@ export default function RouteMap({
     };
   }
 
+  // The items' solid backing keeps the canvas from showing through faded ones.
   const columns = "grid grid-cols-[minmax(0,19rem)_minmax(4rem,1fr)_minmax(0,16rem)]";
   const place = (y: number) => ({ height: ROW, top: y - ROW / 2 });
 
@@ -125,17 +122,19 @@ export default function RouteMap({
                 style={place(y)}
                 title={routeLabel(route)}
               >
-                <button
-                  {...props}
-                  aria-label={destinationName(destination, machines)}
-                  className={cn(className, "items-center gap-2 rounded-full py-2 pr-2 pl-3")}
-                >
-                  <Icon aria-hidden className="text-muted size-3.5 shrink-0" />
-                  <span className="min-w-0 flex-1 truncate font-mono text-xs">
-                    {routeLabel(route)}
-                  </span>
-                  <StatusBadge status={status} />
-                </button>
+                <div className="bg-surface w-full rounded-full">
+                  <button
+                    {...props}
+                    aria-label={destinationName(destination, machines)}
+                    className={cn(className, "items-center gap-2 rounded-full py-2 pr-2 pl-3")}
+                  >
+                    <Icon aria-hidden className="text-muted size-3.5 shrink-0" />
+                    <span className="min-w-0 flex-1 truncate font-mono text-xs">
+                      {routeLabel(route)}
+                    </span>
+                    <StatusBadge status={status} />
+                  </button>
+                </div>
               </li>
             );
           })}
@@ -147,22 +146,12 @@ export default function RouteMap({
             lines={layout.lines.filter(({ key }) => !moving.some((line) => line.key === key))}
           >
             {moving.map((line) => (
-              <path
-                className={cn(
-                  "animate-takeover fill-none stroke-ok",
-                  isFaded(line) && "opacity-15",
-                )}
-                d="M0 0 C50 0 50 1 100 1"
-                data-takeover={line.route}
+              <MovingLine
+                from={line.from}
+                isFaded={isFaded(line)}
                 key={line.key}
-                style={
-                  {
-                    "--from": `${line.from}px`,
-                    "--old": line.oldY - line.from,
-                    "--new": line.to - line.from,
-                  } as React.CSSProperties
-                }
-                vectorEffect="non-scaling-stroke"
+                oldTo={line.oldTo}
+                to={line.to}
               />
             ))}
           </Lines>
@@ -178,17 +167,21 @@ export default function RouteMap({
                 style={place(y)}
                 title={name}
               >
-                <button
-                  {...props}
-                  aria-label={machineName(name, lines)}
-                  className={cn(className, "flex-col rounded-lg px-3 py-0.5")}
-                >
-                  <span className="flex w-full items-center gap-2">
-                    {reachable && <StatusCircle isExpired={expired} isOnline={online} />}
-                    <span className="truncate font-medium">{name}</span>
-                  </span>
-                  <span className="text-muted w-full truncate text-xs">{machineStates(lines)}</span>
-                </button>
+                <div className="bg-surface w-full rounded-lg">
+                  <button
+                    {...props}
+                    aria-label={machineName(name, lines)}
+                    className={cn(className, "flex-col rounded-lg px-3 py-0.5")}
+                  >
+                    <span className="flex w-full items-center gap-2">
+                      {reachable && <StatusCircle isExpired={expired} isOnline={online} />}
+                      <span className="truncate font-medium">{name}</span>
+                    </span>
+                    <span className="text-muted w-full truncate text-xs">
+                      {machineStates(lines)}
+                    </span>
+                  </button>
+                </div>
               </li>
             );
           })}

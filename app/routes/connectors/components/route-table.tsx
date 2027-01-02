@@ -27,9 +27,9 @@ export default function RouteTable({ rows, machines, writable }: RouteTableProps
 
   // Approving removes the button, so keyboards continue from the same row.
   function focusRow(route: string) {
-    const links = tableRef.current?.querySelectorAll<HTMLAnchorElement>("a[data-route]");
-    const link = [...(links ?? [])].find((other) => other.dataset.route === route) ?? links?.[0];
-    link?.focus();
+    const rows = [...(tableRef.current?.tBodies[0].rows ?? [])];
+    const row = rows.find((other) => other.dataset.route === route) ?? rows[0];
+    row?.querySelector("a")?.focus();
   }
 
   const machineLinks = (hosts: RouteHost[], withState = false) =>
@@ -65,11 +65,10 @@ export default function RouteTable({ rows, machines, writable }: RouteTableProps
           const standby = inState("standby");
           const others = hosts.filter((h) => h.state !== "serving" && h.state !== "standby");
           return (
-            <tr key={route}>
+            <tr data-route={route} key={route}>
               <TableCell className="font-mono text-xs leading-5 font-medium">
                 <Link
                   className="focus-ring hover:text-accent rounded-sm break-all"
-                  data-route={route}
                   to={connectorPath(destination)}
                 >
                   {routeLabel(route)}

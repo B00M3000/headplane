@@ -1,4 +1,5 @@
 import { X } from "lucide-react";
+import { useLayoutEffect, useRef } from "react";
 
 import type { HostState } from "~/server/connectors/status";
 import cn from "~/utils/cn";
@@ -24,6 +25,10 @@ const FADE = "transition-opacity duration-150 motion-reduce:transition-none";
 
 function lineFor(state: HostState): Line {
   return isUnavailable(state) ? "down" : (state as Line);
+}
+
+function curve(from: number, to: number) {
+  return `M0 ${from} C50 ${from} 50 ${to} 100 ${to}`;
 }
 
 interface DrawnLine {
@@ -60,7 +65,7 @@ export function Lines<T extends DrawnLine>({ lines, height, isFaded, children }:
           return (
             <path
               className={cn("fill-none", className, FADE, isFaded?.(line) && "opacity-15")}
-              d={`M0 ${line.from} C50 ${line.from} 50 ${line.to} 100 ${line.to}`}
+              d={curve(line.from, line.to)}
               key={line.key}
               strokeDasharray={dash}
               vectorEffect="non-scaling-stroke"
@@ -85,6 +90,49 @@ export function Lines<T extends DrawnLine>({ lines, height, isFaded, children }:
           </span>
         ))}
     </>
+  );
+}
+
+// How long a line takes to move to another machine.
+export const MOVE_MS = 1000;
+
+interface MovingLineProps {
+  from: number;
+  // Where the line ended before, and where it ends now.
+  oldTo: number;
+  to: number;
+  isFaded: boolean;
+}
+
+// A serving line that swings over to its new machine, then pulses once. Goes
+// inside `Lines`, in place of the line it turns into.
+export function MovingLine({ from, oldTo, to, isFaded }: MovingLineProps) {
+  const ref = useRef<SVGPathElement>(null);
+
+  // Animates the path itself, since a transform would blur it. Where that isn't
+  // supported, the line only pulses.
+  useLayoutEffect(() => {
+    const [before, after] = [oldTo, to].map((end) => `path("${curve(from, end)}")`);
+    const animation = ref.current?.animate(
+      [
+        { d: before, strokeWidth: "2.5px" },
+        { d: after, strokeWidth: "2.5px", offset: 0.5 },
+        { d: after, strokeWidth: "7px", offset: 0.75 },
+        { d: after, strokeWidth: "2.5px" },
+      ] as Keyframe[],
+      { duration: MOVE_MS, easing: "ease-in-out" },
+    );
+    return () => animation?.cancel();
+  }, [from, oldTo, to]);
+
+  return (
+    <path
+      className={cn("fill-none", LINES.serving.className, isFaded && "opacity-15")}
+      d={curve(from, to)}
+      data-moving
+      ref={ref}
+      vectorEffect="non-scaling-stroke"
+    />
   );
 }
 

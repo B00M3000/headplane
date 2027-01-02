@@ -96,7 +96,8 @@ export default function Page({
       {destinations.length === 0 ? (
         <NoConnectors />
       ) : (
-        <>
+        // Keeps what has focus clear of the header, the footer and the selection bar.
+        <div className="[&_:is(a,button)]:scroll-mt-20 [&_:is(a,button)]:scroll-mb-32">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <div aria-label="Filter" className="flex flex-wrap gap-1" role="group">
               {FILTERS.map((option) => (
@@ -162,7 +163,7 @@ export default function Page({
                 className={cn(
                   "my-3 flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1",
                   selected &&
-                    "border-overlay bg-raised shadow-overlay sticky bottom-4 z-10 rounded-lg px-3 py-1.5",
+                    "border-overlay bg-raised shadow-overlay sticky bottom-24 z-10 sm:bottom-14 rounded-lg px-3 py-1.5",
                 )}
               >
                 <p className="text-muted min-w-0 flex-1 text-sm" role="status">
@@ -209,7 +210,7 @@ export default function Page({
               </div>
             </>
           )}
-        </>
+        </div>
       )}
     </>
   );
