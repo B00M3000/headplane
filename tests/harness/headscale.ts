@@ -265,8 +265,11 @@ export async function startHeadscale(options: {
     // which Headscale's records watcher ignores. A write from inside Docker
     // arrives as separate events, so rewrite the file from there.
     async reloadRecords() {
-      await container.copyFilesToContainer([
-        { source: recordsPath, target: "/etc/headscale/extra-records.json" },
+      // The folder is mounted, so Docker replaces the very file being copied.
+      // It has to be read completely before that starts.
+      const content = await readFile(recordsPath, "utf8");
+      await container.copyContentToContainer([
+        { content, target: "/etc/headscale/extra-records.json" },
       ]);
     },
 

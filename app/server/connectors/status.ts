@@ -26,6 +26,8 @@ export interface RouteHost {
   nodeId: string;
   state: HostState;
   approved: boolean;
+  // The machine serving the route, which may move here once it's approved.
+  mayTakeOverFrom?: string;
 }
 
 export interface ConnectorRoute {
@@ -47,6 +49,8 @@ export interface ConnectorOptions {
   // False when Headscale can't be reached, which makes the machines stale.
   reachable: boolean;
   now: number;
+  // See `Capabilities`.
+  longestConnectedServes: boolean;
 }
 
 const EXIT_PREFIXES = new Set(["0.0.0.0/0", "::/0"]);
@@ -87,6 +91,21 @@ function hostState(
   if (isExpired(node, now)) return "expired";
   if (!node.online) return "offline";
   return isServed(node, route) ? "serving" : "standby";
+}
+
+// Which machine serves each subnet that approving another one can move. Exit
+// nodes serve side by side, so none of them takes over from another.
+function movableRoutes(offers: Offers[], options: ConnectorOptions): Map<string, string> {
+  const servers = new Map<string, string>();
+  if (!options.longestConnectedServes) return servers;
+
+  for (const offer of offers) {
+    for (const route of offer.approved) {
+      if (route === EXIT_ROUTE || hostState(offer, route, options) !== "serving") continue;
+      servers.set(route, offer.node.id);
+    }
+  }
+  return servers;
 }
 
 function routeStatus(hosts: RouteHost[]): ConnectorStatus {
@@ -139,15 +158,20 @@ function subnetGroups(offers: Offers[]): Offers[][] {
 function buildRoutes(
   members: Array<{ offer: Offers; routes: Iterable<string> }>,
   options: ConnectorOptions,
+  movable: Map<string, string>,
 ): ConnectorRoute[] {
   const hostsByRoute = new Map<string, RouteHost[]>();
   for (const { offer, routes } of members) {
     for (const route of routes) {
       const hosts = hostsByRoute.get(route) ?? [];
+      const state = hostState(offer, route, options);
+      // An offline machine comes back as the newest, which can't take over.
+      const canTakeOver = state === "pending" && offer.node.online;
       hosts.push({
         nodeId: offer.node.id,
-        state: hostState(offer, route, options),
+        state,
         approved: offer.approved.has(route),
+        mayTakeOverFrom: canTakeOver ? movable.get(route) : undefined,
       });
       hostsByRoute.set(route, hosts);
     }
@@ -166,8 +190,9 @@ function buildConnector(
   id: string,
   members: Array<{ offer: Offers; routes: string[] }>,
   options: ConnectorOptions,
+  movable: Map<string, string>,
 ): Connector {
-  const routes = buildRoutes(members, options);
+  const routes = buildRoutes(members, options, movable);
 
   return {
     id,
@@ -179,6 +204,8 @@ function buildConnector(
 
 export function buildConnectors(nodes: Machine[], options: ConnectorOptions): Connector[] {
   const offers = nodes.map(offersOf).toSorted((a, b) => compareIds(a.node.id, b.node.id));
+  // From all machines, since the serving one can be in another connector.
+  const movable = movableRoutes(offers, options);
   // Advertised routes a machine is still waiting to have approved.
   const waiting = (offer: Offers) =>
     [...offer.advertised].filter((route) => !offer.approved.has(route));
@@ -193,13 +220,13 @@ export function buildConnectors(nodes: Machine[], options: ConnectorOptions): Co
       return { offer, routes: [...approvedSubnets(offer), ...waiting(offer)] };
     });
     const [id] = group.map((offer) => offer.node.id).toSorted(compareIds);
-    connectors.push(buildConnector(id, members, options));
+    connectors.push(buildConnector(id, members, options, movable));
   }
 
   const exits = offers.filter((offer) => offer.approved.has(EXIT_ROUTE));
   if (exits.length > 0) {
     const members = exits.map((offer) => ({ offer, routes: [EXIT_ROUTE] }));
-    connectors.push(buildConnector(EXIT_CONNECTOR_ID, members, options));
+    connectors.push(buildConnector(EXIT_CONNECTOR_ID, members, options, movable));
   }
 
   // A machine without a subnet group gets its own row for what's waiting.
@@ -207,7 +234,7 @@ export function buildConnectors(nodes: Machine[], options: ConnectorOptions): Co
     const routes = waiting(offer);
     if (grouped.has(offer) || routes.length === 0) continue;
 
-    connectors.push(buildConnector(offer.node.id, [{ offer, routes }], options));
+    connectors.push(buildConnector(offer.node.id, [{ offer, routes }], options, movable));
   }
 
   return connectors.toSorted(
@@ -219,11 +246,12 @@ export function buildConnectors(nodes: Machine[], options: ConnectorOptions): Co
 // Every route once, with all the machines that advertise it or are approved for
 // it. Unlike a connector, a machine still waiting for approval is included.
 export function buildDestinations(nodes: Machine[], options: ConnectorOptions): ConnectorRoute[] {
-  const members = nodes.map((node) => {
-    const offer = offersOf(node);
-    return { offer, routes: new Set([...offer.approved, ...offer.advertised]) };
-  });
-  return buildRoutes(members, options);
+  const offers = nodes.map(offersOf);
+  const members = offers.map((offer) => ({
+    offer,
+    routes: new Set([...offer.approved, ...offer.advertised]),
+  }));
+  return buildRoutes(members, options, movableRoutes(offers, options));
 }
 
 // Any machine of a group leads to it, so links survive the group changing.

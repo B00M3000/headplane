@@ -5,7 +5,7 @@ import { Table, TableBody, TableCell, TableHeader } from "~/components/table";
 import type { ConnectorMachine } from "~/server/connectors/load";
 import type { ConnectorRoute, RouteHost } from "~/server/connectors/status";
 
-import { EXIT, HOST_STATES, routeLabel } from "../labels";
+import { EXIT, HOST_STATES, routeLabel, takeoverNote } from "../labels";
 import { ApproveButton } from "./approval";
 import StatusBadge from "./status-badge";
 
@@ -99,12 +99,13 @@ export default function RouteTable({ rows, machines, writable }: RouteTableProps
               </TableCell>
               {writable && (
                 <TableCell>
-                  <div className="flex flex-col items-start gap-1">
-                    {inState("pending").map(({ nodeId }) => (
+                  <div className="flex flex-col items-start gap-2">
+                    {inState("pending").map((host) => (
                       <ApproveButton
-                        key={nodeId}
-                        name={machines[nodeId].name}
-                        nodeId={nodeId}
+                        key={host.nodeId}
+                        name={machines[host.nodeId].name}
+                        nodeId={host.nodeId}
+                        note={takeoverNote(host, machines)}
                         onFocusLost={() => focusRow(route)}
                         route={route}
                         routeName={routeLabel(route)}

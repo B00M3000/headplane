@@ -21,7 +21,14 @@ import type { Route } from "./+types/connector";
 import Approval from "./components/approval";
 import Diagram from "./components/diagram";
 import StatusBadge from "./components/status-badge";
-import { connectorName, connectorRole, HEALTHY_MEANING, HOST_STATES, routeLabel } from "./labels";
+import {
+  connectorName,
+  connectorRole,
+  HEALTHY_MEANING,
+  HOST_STATES,
+  routeLabel,
+  takeoverNote,
+} from "./labels";
 import { addressAfterRevoking, hostsLastSeen, hostsOnline, hostVersions } from "./summary";
 
 const STATUS_MEANING: Record<ConnectorStatus, string> = {
@@ -226,30 +233,40 @@ export default function Page({
         >
           <RowList>
             {connector.routes.flatMap(({ route, hosts }) =>
-              hosts.map((host) => (
-                <Row
-                  action={
-                    writable ? (
-                      <Approval
-                        approved={host.approved}
-                        disabled={!reachable}
-                        label={`Approve ${routeLabel(route)} on ${machines[host.nodeId].name}`}
-                        nodeId={host.nodeId}
-                        onRevoke={() => keepGroup(host.nodeId, route)}
-                        route={route}
-                      />
-                    ) : (
-                      <span className="text-muted shrink-0 text-xs">
-                        {host.approved ? "Approved" : "Not approved"}
+              hosts.map((host) => {
+                const note = writable ? takeoverNote(host, machines) : undefined;
+                const noteId = `takeover-${host.nodeId}-${route}`;
+                return (
+                  <Row
+                    action={
+                      writable ? (
+                        <Approval
+                          approved={host.approved}
+                          describedBy={note && noteId}
+                          disabled={!reachable}
+                          label={`Approve ${routeLabel(route)} on ${machines[host.nodeId].name}`}
+                          nodeId={host.nodeId}
+                          onRevoke={() => keepGroup(host.nodeId, route)}
+                          route={route}
+                        />
+                      ) : (
+                        <span className="text-muted shrink-0 text-xs">
+                          {host.approved ? "Approved" : "Not approved"}
+                        </span>
+                      )
+                    }
+                    key={`${route} ${host.nodeId}`}
+                  >
+                    <span className="block font-mono text-xs break-all">{routeLabel(route)}</span>
+                    <span className="text-muted block text-xs">{machines[host.nodeId].name}</span>
+                    {note && (
+                      <span className="text-muted block text-xs break-words" id={noteId}>
+                        {note}
                       </span>
-                    )
-                  }
-                  key={`${route} ${host.nodeId}`}
-                >
-                  <span className="block font-mono text-xs break-all">{routeLabel(route)}</span>
-                  <span className="text-muted block text-xs">{machines[host.nodeId].name}</span>
-                </Row>
-              )),
+                    )}
+                  </Row>
+                );
+              }),
             )}
           </RowList>
         </Section>
