@@ -1,29 +1,13 @@
-import { X } from "lucide-react";
-
 import Link from "~/components/link";
 import type { ConnectorMachine } from "~/server/connectors/load";
-import type { Connector, HostState } from "~/server/connectors/status";
+import type { Connector } from "~/server/connectors/status";
 import cn from "~/utils/cn";
 
 import { HOST_STATES, routeLabel } from "../labels";
+import { CANVAS, Legend, Lines } from "./lines";
 import StatusBadge from "./status-badge";
 
 const ROW = 64;
-
-type Line = "serving" | "standby" | "pending" | "down" | "unknown";
-
-const LINES: Record<Line, { label: string; className: string; dash?: string }> = {
-  serving: { label: "Serving", className: "stroke-ok stroke-[2.5]" },
-  standby: { label: "Standby", className: "stroke-muted stroke-[1.5]", dash: "7 5" },
-  pending: { label: "Needs approval", className: "stroke-warn stroke-2", dash: "2 5" },
-  down: { label: "Unavailable", className: "stroke-bad stroke-2" },
-  unknown: { label: "Unknown", className: "stroke-muted stroke-[1.5]", dash: "2 5" },
-};
-
-function lineFor(state: HostState): Line {
-  if (state === "offline" || state === "expired" || state === "not_advertised") return "down";
-  return state;
-}
 
 interface DiagramProps {
   connector: Connector;
@@ -40,17 +24,10 @@ export default function Diagram({ connector, machines }: DiagramProps) {
   const links = routes.flatMap(({ route, hosts }, routeIndex) =>
     hosts.map((host) => ({
       key: `${route} ${host.nodeId}`,
-      line: lineFor(host.state),
+      state: host.state,
       from: y(routeIndex, routes.length),
       to: y(nodeIds.indexOf(host.nodeId), nodeIds.length),
     })),
-  );
-  // Serving lines are drawn last, so they stay on top where lines meet.
-  const drawn = links.toSorted(
-    (a, b) => Number(a.line === "serving") - Number(b.line === "serving"),
-  );
-  const legend = (Object.keys(LINES) as Line[]).filter((line) =>
-    links.some((link) => link.line === line),
   );
 
   const statesOf = (nodeId: string) => [
@@ -63,12 +40,7 @@ export default function Diagram({ connector, machines }: DiagramProps) {
 
   return (
     <>
-      <div
-        className={cn(
-          "hidden rounded-lg border border-line bg-surface p-4 sm:block",
-          "bg-[radial-gradient(var(--color-line-strong)_1px,transparent_1px)] bg-size-[16px_16px]",
-        )}
-      >
+      <div className={cn(CANVAS, "hidden p-4 sm:block")}>
         <div
           className="grid grid-cols-[minmax(0,14rem)_minmax(4rem,1fr)_minmax(0,14rem)]"
           style={{ height }}
@@ -86,32 +58,7 @@ export default function Diagram({ connector, machines }: DiagramProps) {
             ))}
           </ul>
           <div aria-hidden className="relative">
-            <svg
-              className="absolute inset-0 size-full overflow-visible"
-              preserveAspectRatio="none"
-              viewBox={`0 0 100 ${height}`}
-            >
-              {drawn.map(({ key, line, from, to }) => (
-                <path
-                  className={cn("fill-none", LINES[line].className)}
-                  d={`M0 ${from} C50 ${from} 50 ${to} 100 ${to}`}
-                  key={key}
-                  strokeDasharray={LINES[line].dash}
-                  vectorEffect="non-scaling-stroke"
-                />
-              ))}
-            </svg>
-            {links
-              .filter((link) => link.line === "down")
-              .map(({ key, from, to }) => (
-                <span
-                  className="border-bad bg-surface text-bad absolute left-1/2 -translate-1/2 rounded-full border p-0.5"
-                  key={key}
-                  style={{ top: (from + to) / 2 }}
-                >
-                  <X className="size-3" />
-                </span>
-              ))}
+            <Lines height={height} lines={links} />
           </div>
           <ul className="flex flex-col justify-center">
             {nodeIds.map((id) => (
@@ -129,20 +76,7 @@ export default function Diagram({ connector, machines }: DiagramProps) {
             ))}
           </ul>
         </div>
-        <ul className="text-muted mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          {legend.map((line) => (
-            <li className="flex items-center gap-1.5" key={line}>
-              <svg aria-hidden className="h-2 w-6">
-                <path
-                  className={cn("fill-none", LINES[line].className)}
-                  d="M0 4 H24"
-                  strokeDasharray={LINES[line].dash}
-                />
-              </svg>
-              {LINES[line].label}
-            </li>
-          ))}
-        </ul>
+        <Legend states={links.map((link) => link.state)} />
       </div>
 
       {/* Lines don't fit a phone, so each route lists its machines instead. */}

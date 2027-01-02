@@ -2,7 +2,7 @@ import type { Connector, ConnectorRoute, HostState } from "~/server/connectors/s
 
 // `EXIT_ROUTE` and `EXIT_CONNECTOR_ID` on the server, which this file can't
 // import without pulling server code into the browser.
-const EXIT = "exit";
+export const EXIT = "exit";
 
 export const HEALTHY_MEANING =
   "Healthy means a machine is connected to Headscale, not that the application behind it answers.";
@@ -19,6 +19,11 @@ export const HOST_STATES: Record<
   not_advertised: { label: "Not advertised", variant: "bad" },
   unknown: { label: "Unknown", variant: "neutral" },
 };
+
+// The machine was approved for the route but can't serve it.
+export function isUnavailable(state: HostState) {
+  return state === "offline" || state === "expired" || state === "not_advertised";
+}
 
 export function routeLabel(route: string) {
   return route === EXIT ? "Internet" : route;

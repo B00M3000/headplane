@@ -52,6 +52,25 @@
       transform: translateX(100%);
     }
   }
+
+  /* A route moving to its backup on the routes map: the line swings over, then
+   * pulses once. */
+  --animate-takeover: takeover 1s ease-in-out both;
+
+  @keyframes takeover {
+    from {
+      transform: translateY(var(--from)) scaleY(var(--old));
+    }
+    50%,
+    to {
+      transform: translateY(var(--from)) scaleY(var(--new));
+      stroke-width: 2.5;
+    }
+    75% {
+      transform: translateY(var(--from)) scaleY(var(--new));
+      stroke-width: 7;
+    }
+  }
 }
 
 @utility border-overlay {

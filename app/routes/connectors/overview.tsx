@@ -1,14 +1,14 @@
-import { Router } from "lucide-react";
-
 import Link from "~/components/link";
-import PageError, { ErrorState } from "~/components/page-error";
+import PageError from "~/components/page-error";
 import PageHeader from "~/components/page-header";
 import { Table, TableBody, TableCell, TableHeader } from "~/components/table";
 import { loadConnectors } from "~/server/connectors/load";
 import { STATUS_ORDER } from "~/server/connectors/status";
 
 import type { Route } from "./+types/overview";
+import NoConnectors from "./components/no-connectors";
 import StatusBadge from "./components/status-badge";
+import ViewSwitch from "./components/view-switch";
 import { connectorName, connectorRole, HEALTHY_MEANING, routeLabel } from "./labels";
 import { hostsLastSeen, hostsOnline, hostVersions } from "./summary";
 
@@ -61,6 +61,7 @@ export default function Page({ loaderData: { rows } }: Route.ComponentProps) {
   return (
     <>
       <PageHeader
+        actions={<ViewSwitch />}
         description={
           <>
             Machines that offer subnet routes or act as exit nodes. {HEALTHY_MEANING}{" "}
@@ -72,17 +73,7 @@ export default function Page({ loaderData: { rows } }: Route.ComponentProps) {
         title="Connectors"
       />
       {rows.length === 0 ? (
-        <ErrorState
-          description={
-            <>
-              A machine shows up here once it advertises a subnet route or offers to be an exit
-              node, for example with{" "}
-              <code className="font-mono text-xs">tailscale set --advertise-exit-node</code>.
-            </>
-          }
-          icon={<Router />}
-          title="No connectors yet"
-        />
+        <NoConnectors />
       ) : (
         <>
           <div className="hidden md:block">

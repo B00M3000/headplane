@@ -136,11 +136,10 @@ function subnetGroups(offers: Offers[]): Offers[][] {
   return groups.map((group) => group.members);
 }
 
-function buildConnector(
-  id: string,
-  members: Array<{ offer: Offers; routes: string[] }>,
+function buildRoutes(
+  members: Array<{ offer: Offers; routes: Iterable<string> }>,
   options: ConnectorOptions,
-): Connector {
+): ConnectorRoute[] {
   const hostsByRoute = new Map<string, RouteHost[]>();
   for (const { offer, routes } of members) {
     for (const route of routes) {
@@ -154,13 +153,21 @@ function buildConnector(
     }
   }
 
-  const routes = [...hostsByRoute]
+  return [...hostsByRoute]
     .toSorted(([a], [b]) => compareRoutes(a, b))
     .map(([route, hosts]) => ({
       route,
       status: routeStatus(hosts),
       hosts: hosts.toSorted((a, b) => compareIds(a.nodeId, b.nodeId)),
     }));
+}
+
+function buildConnector(
+  id: string,
+  members: Array<{ offer: Offers; routes: string[] }>,
+  options: ConnectorOptions,
+): Connector {
+  const routes = buildRoutes(members, options);
 
   return {
     id,
@@ -207,6 +214,16 @@ export function buildConnectors(nodes: Machine[], options: ConnectorOptions): Co
     (a, b) =>
       STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || compareIds(a.id, b.id),
   );
+}
+
+// Every route once, with all the machines that advertise it or are approved for
+// it. Unlike a connector, a machine still waiting for approval is included.
+export function buildDestinations(nodes: Machine[], options: ConnectorOptions): ConnectorRoute[] {
+  const members = nodes.map((node) => {
+    const offer = offersOf(node);
+    return { offer, routes: new Set([...offer.approved, ...offer.advertised]) };
+  });
+  return buildRoutes(members, options);
 }
 
 // Any machine of a group leads to it, so links survive the group changing.
