@@ -34,6 +34,12 @@ that advertises it or is approved for it. All exit nodes lead to one destination
 - **Approve** in the table approves a waiting route. To take an approval back, open the destination's
   connector from the same table.
 
+From Headscale 0.30, the available machine that has been connected the longest serves a subnet. Approving
+a second machine can therefore move the route to it at once, even if it's only meant as a standby. Where
+that can happen, a note such as **May take over from gw-1** shows with the approval, both in the table
+and on the connector's own page. Headscale 0.29 and older keep the current machine while it's available.
+Exit nodes serve side by side, so approving one doesn't affect the others.
+
 When a backup takes over, its line moves to the new machine while the page is open. The map doesn't show
 traffic, latency or whether a connection is relayed, because Headscale doesn't report them. On phones,
 the table is shown as cards without the picture.

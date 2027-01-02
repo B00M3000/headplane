@@ -40,7 +40,11 @@ export async function loadConnectors(request: Request, context: Readonly<RouterC
     headscale.health(),
   ]);
 
-  const options = { reachable, now: Date.now() };
+  const options = {
+    reachable,
+    now: Date.now(),
+    longestConnectedServes: headscale.capabilities.longestConnectedServes,
+  };
   const connectors: Connector[] = buildConnectors(nodes, options);
 
   const hostIds = new Set(connectors.flatMap((connector) => connector.nodeIds));

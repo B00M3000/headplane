@@ -1,4 +1,4 @@
-import type { Connector, ConnectorRoute, HostState } from "~/server/connectors/status";
+import type { Connector, ConnectorRoute, HostState, RouteHost } from "~/server/connectors/status";
 
 // `EXIT_ROUTE` and `EXIT_CONNECTOR_ID` on the server, which this file can't
 // import without pulling server code into the browser.
@@ -27,6 +27,14 @@ export function isUnavailable(state: HostState) {
 
 export function routeLabel(route: string) {
   return route === EXIT ? "Internet" : route;
+}
+
+// Warns someone who only wants a backup, before they approve it.
+export function takeoverNote(
+  { mayTakeOverFrom }: RouteHost,
+  names: Record<string, { name: string }>,
+) {
+  return mayTakeOverFrom ? `May take over from ${names[mayTakeOverFrom].name}` : undefined;
 }
 
 export function connectorName(connector: Connector, names: Record<string, { name: string }>) {

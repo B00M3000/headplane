@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 
-import { buildConnectors, findConnector } from "~/server/connectors/status";
+import { buildConnectors, buildDestinations, findConnector } from "~/server/connectors/status";
+import { capabilitiesFor } from "~/server/headscale/api/capabilities";
+import { parseServerVersion } from "~/server/headscale/api/server-version";
 import type { Machine } from "~/types";
 
 const NOW = Date.parse("2026-06-01T00:00:00Z");
@@ -26,7 +28,7 @@ function machine(
 }
 
 const build = (nodes: Machine[], reachable = true) =>
-  buildConnectors(nodes, { reachable, now: NOW });
+  buildConnectors(nodes, { reachable, now: NOW, longestConnectedServes: true });
 
 const statusOf = (nodes: Machine[]) => build(nodes).map((connector) => connector.status);
 
@@ -95,6 +97,65 @@ describe("connector status", () => {
     expect(statusOf([machine("1", EXIT), machine("2", EXIT, { online: false })])).toEqual([
       "degraded",
     ]);
+  });
+});
+
+describe("approving a machine for a route another one serves", () => {
+  const waiting = machine("2", [NET], { approvedRoutes: [] });
+
+  // What the map and the waiting machine's own page say it may take over from.
+  function takesOverFrom(nodes: Machine[], { reachable = true, version = "v0.30.0" } = {}) {
+    const { longestConnectedServes } = capabilitiesFor(parseServerVersion(version));
+    const options = { reachable, now: NOW, longestConnectedServes };
+    const hostIn = (routes: ReturnType<typeof buildDestinations>) =>
+      routes.flatMap((route) => route.hosts).find((host) => host.nodeId === "2")?.mayTakeOverFrom;
+
+    return {
+      map: hostIn(buildDestinations(nodes, options)),
+      page: hostIn(findConnector(buildConnectors(nodes, options), "2")!.routes),
+    };
+  }
+
+  const nobody = { map: undefined, page: undefined };
+
+  test("may move the route, also when the machines aren't in one connector", () => {
+    expect(takesOverFrom([primary, waiting])).toEqual({ map: "1", page: "1" });
+  });
+
+  test("may move the route within a connector", () => {
+    const other = "10.0.1.0/24";
+    const first = machine("1", [NET, other], { served: [NET, other] });
+    const second = machine("2", [NET, other], { approvedRoutes: [other] });
+
+    expect(takesOverFrom([first, second])).toEqual({ map: "1", page: "1" });
+  });
+
+  test.for(["v0.27.0", "v0.28.0", "v0.29.9"])("keeps the route in place on %s", (version) => {
+    expect(takesOverFrom([primary, waiting], { version })).toEqual(nobody);
+  });
+
+  test("has nothing to take over while no machine serves the route", () => {
+    // Headscale 0.30 still lists the offline machine as serving.
+    expect(takesOverFrom([{ ...primary, online: false }, waiting])).toEqual(nobody);
+    expect(takesOverFrom([waiting])).toEqual(nobody);
+  });
+
+  test("doesn't take over an exit node, which serve side by side", () => {
+    expect(takesOverFrom([machine("1", EXIT), machine("2", EXIT, { approvedRoutes: [] })])).toEqual(
+      nobody,
+    );
+  });
+
+  test("can't take over while offline, since reconnecting makes it the newest", () => {
+    expect(takesOverFrom([primary, { ...waiting, online: false }])).toEqual(nobody);
+  });
+
+  test("is over once the machine is approved", () => {
+    expect(takesOverFrom([primary, backup])).toEqual(nobody);
+  });
+
+  test("isn't known while Headscale can't be reached", () => {
+    expect(takesOverFrom([primary, waiting], { reachable: false })).toEqual(nobody);
   });
 });
 

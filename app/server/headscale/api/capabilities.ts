@@ -76,6 +76,14 @@ export interface Capabilities {
    * hasn't marked verified. Introduced in 0.28.0.
    */
   readonly signInCanRequireVerifiedEmail: boolean;
+
+  /**
+   * Of the available machines approved for a subnet, the one connected the
+   * longest serves it, so approving a machine can move the route to it at
+   * once. Older Headscale keeps the current machine while it's available.
+   * Introduced in 0.30.0.
+   */
+  readonly longestConnectedServes: boolean;
   /** The CLI's `apikeys` command became `api keys` in 0.30. */
   readonly cliUsesApiKeysGroup: boolean;
 }
@@ -91,6 +99,7 @@ export function capabilitiesFor(version: ServerVersion): Capabilities {
     signInCanRequireVerifiedEmail: gte(version, "0.28.0"),
     oidcUsesAllowedEmails: gte(version, "0.30.0"),
     hasHostDetailsApi: gte(version, "0.30.0"),
+    longestConnectedServes: gte(version, "0.30.0"),
     cliUsesApiKeysGroup: gte(version, "0.30.0"),
   };
 }

@@ -5,6 +5,8 @@ import cn from "~/utils/cn";
 
 export interface SwitchProps {
   label: string;
+  // The ID of an element that says more about the switch.
+  describedBy?: string;
   className?: string;
   name?: string;
   disabled?: boolean;
@@ -16,6 +18,7 @@ export interface SwitchProps {
 export default function Switch(props: SwitchProps) {
   return (
     <BaseSwitch.Root
+      aria-describedby={props.describedBy}
       aria-label={props.label}
       checked={props.checked}
       className={cn(

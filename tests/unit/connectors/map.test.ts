@@ -29,7 +29,7 @@ function machine(id: string, routes: string[], overrides: Partial<Machine> = {})
 }
 
 const build = (nodes: Machine[], reachable = true) =>
-  buildDestinations(nodes, { reachable, now: 0 });
+  buildDestinations(nodes, { reachable, now: 0, longestConnectedServes: true });
 const namesOf = (nodes: Machine[]) =>
   Object.fromEntries(nodes.map((node) => [node.id, { name: node.givenName }]));
 const view = (search = "") => parseView(new URLSearchParams(search));

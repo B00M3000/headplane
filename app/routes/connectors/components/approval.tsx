@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { useFetcher, useFetchers } from "react-router";
 
 import Button from "~/components/button";
@@ -41,6 +41,8 @@ interface ApprovalProps {
   nodeId: string;
   route: string;
   label: string;
+  // The ID of a note about what approving does.
+  describedBy?: string;
   approved: boolean;
   disabled?: boolean;
   onRevoke: () => void;
@@ -50,6 +52,7 @@ export default function Approval({
   nodeId,
   route,
   label,
+  describedBy,
   approved,
   disabled,
   onRevoke,
@@ -61,6 +64,7 @@ export default function Approval({
       {error}
       <Switch
         checked={submitted ?? approved}
+        describedBy={describedBy}
         disabled={disabled || isSaving}
         label={label}
         onCheckedChange={(enabled) => {
@@ -77,12 +81,22 @@ interface ApproveButtonProps {
   route: string;
   name: string;
   routeName: string;
+  // What approving may do besides adding a backup.
+  note?: string;
   // Called once the button is gone while it had focus.
   onFocusLost: () => void;
 }
 
 // Only offers approval, for where a machine leaves the list once approved.
-export function ApproveButton({ nodeId, route, name, routeName, onFocusLost }: ApproveButtonProps) {
+export function ApproveButton({
+  nodeId,
+  route,
+  name,
+  routeName,
+  note,
+  onFocusLost,
+}: ApproveButtonProps) {
+  const noteId = useId();
   const { error, isSaving, submit, submitted } = useApproval(nodeId, route);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const onFocusLostRef = useRef(onFocusLost);
@@ -98,6 +112,7 @@ export function ApproveButton({ nodeId, route, name, routeName, onFocusLost }: A
   return (
     <div className="flex flex-col items-start gap-1">
       <Button
+        aria-describedby={note && noteId}
         // Another change to the same machine has to finish first.
         disabled={isSaving && !submitted}
         onClick={() => submit(true)}
@@ -108,6 +123,11 @@ export function ApproveButton({ nodeId, route, name, routeName, onFocusLost }: A
         Approve {name}
         <span className="sr-only"> for {routeName}</span>
       </Button>
+      {note && (
+        <span className="text-muted text-xs break-words" id={noteId}>
+          {note}
+        </span>
+      )}
       {error}
     </div>
   );

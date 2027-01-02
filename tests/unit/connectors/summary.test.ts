@@ -17,7 +17,8 @@ describe("turning off a route on the machine a connector's page is opened by", (
       approvedRoutes: approved,
       subnetRoutes: [],
     }) as unknown as Machine;
-  const build = (nodes: Machine[]) => buildConnectors(nodes, { reachable: true, now: 0 });
+  const build = (nodes: Machine[]) =>
+    buildConnectors(nodes, { reachable: true, now: 0, longestConnectedServes: true });
 
   // The group shown once `route` is no longer approved on the machine in the address.
   function groupAfter(nodes: Machine[], id: string, route: string) {
