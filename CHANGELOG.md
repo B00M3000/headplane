@@ -1,5 +1,9 @@
 # Next
 
+# 0.8.4-fork.1 (January 2, 2027)
+
+> This is a beta release. Please report any issues you encounter.
+
 The first release of this fork. It's built on upstream's `main`, 80 commits after 0.8.4, so it also has changes upstream hasn't released yet. When upgrading from a version before 0.8.4, follow the Upgrading sections of the releases in between too, oldest first.
 
 ## Upgrading
@@ -132,6 +136,8 @@ The first release of this fork. It's built on upstream's `main`, 80 commits afte
 - Accounts created through single sign-on now record their first sign-in. Previously their last sign-in time stayed empty until they signed in again.
 - The session cookie is now `HttpOnly`, so scripts running on the page can't read it. For API key sign-ins the cookie carries the API key itself (closes [#694](https://github.com/tale/headplane/issues/694)).
 - Removing a DNS record no longer removes every other record with the same name and type. A domain can also have several records of the same type with different addresses (closes [#660](https://github.com/tale/headplane/issues/660)).
+
+---
 
 # 0.8.4 (December 26, 2026)
 
