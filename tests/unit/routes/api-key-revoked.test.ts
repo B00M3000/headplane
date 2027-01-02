@@ -8,6 +8,7 @@ import { loader as login } from "~/routes/auth/login/page";
 import { action as logout } from "~/routes/auth/logout";
 import { loader as oidcStart } from "~/routes/auth/oidc-start";
 import { action as dns } from "~/routes/dns/overview";
+import { action as syncAgent } from "~/routes/settings/agent";
 import { createRouterContext } from "~/server/context";
 import { authSessions } from "~/server/db/schema";
 
@@ -324,7 +325,7 @@ describe("an ended session", () => {
   const server = createServer((request, response) => {
     response.statusCode = request.url === "/api/v1/apikey" ? keyStatus : 200;
     response.setHeader("content-type", "application/json");
-    response.end(JSON.stringify({ version: "v0.29.8" }));
+    response.end(JSON.stringify({ version: "v0.29.8", message: "something broke" }));
   });
 
   beforeAll(async () => {
@@ -348,6 +349,7 @@ describe("an ended session", () => {
       await app.ctx.auth.destroySession(app.request("/", { as: cookie }));
       return cookie;
     },
+    unreadable: async () => "_hp_auth=not-a-session",
   };
   const kinds = Object.keys(ended) as (keyof typeof ended)[];
 
@@ -412,4 +414,53 @@ describe("an ended session", () => {
     expect(result.headers.get("Location")).toBe("/machines");
     expect(result.headers.get("Set-Cookie")).toBeNull();
   });
+
+  // The message, and whether to start single sign-on, are in the query.
+  test.for(["?s=logout", "?s=error_not_allowed"])(
+    "with a refused key keeps %s on the way to sign-in",
+    async (search) => {
+      const { cookie } = await app.signInWithApiKey();
+      keyStatus = 401;
+      const result = (await app.call(login, "/login", { as: cookie, search })) as Response;
+      keyStatus = 200;
+
+      expect(result.headers.get("Location")).toBe(`/login${search}`);
+      expect(result.headers.get("Set-Cookie")).toContain("Expires=Thu, 01 Jan 1970");
+
+      // The same cookie again doesn't redirect a second time.
+      expect(await app.call(login, "/login", { as: cookie, search })).toMatchObject({
+        urlState: search.slice("?s=".length),
+      });
+    },
+  );
+
+  // Headscale answers 401, so a 403 comes from a proxy in front of it.
+  test("can still sign in when a proxy forbids the key check", async () => {
+    const { cookie } = await app.signInWithApiKey();
+    keyStatus = 403;
+    const page = await app.call(login, "/login", { as: cookie });
+    const sso = await app.call(oidcStart, "/oidc/start", { as: cookie });
+    keyStatus = 200;
+
+    expect(page).toHaveProperty("isApiKeyLoginEnabled", true);
+    // Single sign-on isn't set up here, so getting this far is an error.
+    expect(statusOf(sso)).toBe(501);
+  });
+
+  test.for([
+    [429, "Headscale is getting too many requests. Wait a few seconds and try again."],
+    [500, "Something broke"],
+  ] as const)(
+    "isn't what Sync now reports when the key check gets a %i",
+    async ([status, message]) => {
+      const { cookie } = await app.signInWithApiKey();
+      keyStatus = status;
+      const result = await app.call(syncAgent, "/settings/agent", { as: cookie, form: {} });
+      keyStatus = 200;
+
+      expect(messageOf(result)).toBe(message);
+      // An error status also keeps the page from reloading into the same failure.
+      expect(statusOf(result)).toBe(status);
+    },
+  );
 });

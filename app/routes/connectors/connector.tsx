@@ -1,5 +1,6 @@
-import { data, redirect } from "react-router";
+import { data, redirect, useFetchers, useNavigate, useNavigation } from "react-router";
 
+import AddressMenu from "~/components/address-menu";
 import Chip from "~/components/chip";
 import Link from "~/components/link";
 import PageError from "~/components/page-error";
@@ -9,16 +10,19 @@ import StatusCircle from "~/components/status-circle";
 import { Table, TableBody, TableCell, TableHeader } from "~/components/table";
 import { loadConnectors } from "~/server/connectors/load";
 import { EXIT_CONNECTOR_ID, findConnector, type ConnectorStatus } from "~/server/connectors/status";
-import { headscaleLiveStoreContext, requestApiContext } from "~/server/context";
+import {
+  headscaleConfigContext,
+  headscaleLiveStoreContext,
+  requestApiContext,
+} from "~/server/context";
 import { nodesResource } from "~/server/headscale/live-store";
-import { formatTimeDelta } from "~/utils/time";
 
 import type { Route } from "./+types/connector";
 import Approval from "./components/approval";
 import Diagram from "./components/diagram";
 import StatusBadge from "./components/status-badge";
 import { connectorName, connectorRole, HEALTHY_MEANING, HOST_STATES, routeLabel } from "./labels";
-import { hostsOnline, hostVersions } from "./summary";
+import { addressAfterRevoking, hostsLastSeen, hostsOnline, hostVersions } from "./summary";
 
 const STATUS_MEANING: Record<ConnectorStatus, string> = {
   healthy: "Every route is served, and every approved machine is available.",
@@ -45,7 +49,15 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     throw data(null, { status: 404 });
   }
 
-  return { connector, machines, reachable, writable };
+  const headscaleConfig = context.get(headscaleConfigContext);
+  return {
+    connector,
+    isMagicOff: headscaleConfig.isMagicDNSOff(),
+    machines,
+    magic: headscaleConfig.getMagicDNSBaseDomain(),
+    reachable,
+    writable,
+  };
 }
 
 function SummaryCard({ label, children }: { label: string; children: React.ReactNode }) {
@@ -58,16 +70,39 @@ function SummaryCard({ label, children }: { label: string; children: React.React
 }
 
 export default function Page({
-  loaderData: { connector, machines, reachable, writable },
+  loaderData: { connector, isMagicOff, machines, magic, reachable, writable },
+  params,
 }: Route.ComponentProps) {
+  const navigate = useNavigate();
+  const navigation = useNavigation();
+  const fetchers = useFetchers();
   const name = connectorName(connector, machines);
   const hosts = connector.nodeIds.map((id) => machines[id]);
   const statesOf = (nodeId: string) =>
     connector.routes.flatMap(({ route, hosts }) =>
       hosts.filter((host) => host.nodeId === nodeId).map((host) => ({ route, ...host })),
     );
-  const lastSeen = (host: (typeof hosts)[number]) =>
-    !reachable ? "Unknown" : host.online ? "Connected" : formatTimeDelta(new Date(host.lastSeen));
+  const lastSeen = (host: (typeof hosts)[number]) => hostsLastSeen([host], reachable);
+
+  // Moves to another machine's address first, since this one's is about to lead
+  // away from the group.
+  function keepGroup(nodeId: string, route: string) {
+    const address = navigation.location?.pathname ?? `/connectors/${params.id}`;
+    // A navigation's path starts with the base path.
+    if (!address.endsWith(`/connectors/${nodeId}`)) return;
+
+    const saving = fetchers.flatMap(({ formData }) =>
+      formData?.get("enabled") === "false"
+        ? formData.getAll("routes").map((value) => ({
+            nodeId: String(formData.get("node_id")),
+            route: String(value),
+          }))
+        : [],
+    );
+    const id = addressAfterRevoking(connector, nodeId, route, saving);
+    if (id === nodeId) return;
+    void navigate(`/connectors/${id}`, { replace: true, preventScrollReset: true });
+  }
 
   const stateChips = (nodeId: string) => (
     <span className="flex flex-col items-start gap-1">
@@ -80,6 +115,16 @@ export default function Page({
         </span>
       ))}
     </span>
+  );
+
+  const addressMenu = (host: (typeof hosts)[number]) => (
+    <AddressMenu
+      ipAddresses={host.ipAddresses}
+      isCompact
+      isMagicOff={isMagicOff}
+      magic={magic}
+      name={host.name}
+    />
   );
 
   const hostLink = (host: (typeof hosts)[number]) => (
@@ -142,8 +187,8 @@ export default function Page({
               <tr key={host.id}>
                 <TableCell>{hostLink(host)}</TableCell>
                 <TableCell>{stateChips(host.id)}</TableCell>
-                <TableCell className="font-mono text-xs">{host.address}</TableCell>
-                <TableCell className="text-muted font-mono text-xs">
+                <TableCell>{addressMenu(host)}</TableCell>
+                <TableCell className="text-muted font-mono text-xs leading-5">
                   {host.version ?? "Unknown"}
                 </TableCell>
                 <TableCell className="text-muted" suppressHydrationWarning>
@@ -162,8 +207,9 @@ export default function Page({
           >
             {hostLink(host)}
             {stateChips(host.id)}
+            <div>{addressMenu(host)}</div>
             <span className="text-muted text-xs break-all" suppressHydrationWarning>
-              {host.address} · Version: {host.version ?? "Unknown"} · Last seen: {lastSeen(host)}
+              Version: {host.version ?? "Unknown"} · Last seen: {lastSeen(host)}
             </span>
           </li>
         ))}
@@ -189,6 +235,7 @@ export default function Page({
                         disabled={!reachable}
                         label={`Approve ${routeLabel(route)} on ${machines[host.nodeId].name}`}
                         nodeId={host.nodeId}
+                        onRevoke={() => keepGroup(host.nodeId, route)}
                         route={route}
                       />
                     ) : (

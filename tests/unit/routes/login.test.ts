@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 
-import { action } from "~/routes/auth/login/page";
+import { action, loader } from "~/routes/auth/login/page";
+import { action as logout } from "~/routes/auth/logout";
 
 import { createTestApp } from "../../support/app";
 
@@ -44,5 +45,16 @@ test("an API key is still checked while SSO is unreachable", async () => {
   expect(await app.call(action, "/login", { form: { api_key: "hskey-api-anything" } })).toEqual({
     success: false,
     message: "Couldn't check the API key. See the server logs.",
+  });
+});
+
+test("signing out of an ended session doesn't start single sign-on", async () => {
+  await using app = await ssoOnly(true);
+
+  const result = (await app.call(logout, "/logout", { form: {} })) as Response;
+  expect(result.headers.get("Location")).toBe("/login?s=logout");
+
+  expect(await app.call(loader, "/login", { search: "?s=logout" })).toMatchObject({
+    urlState: "logout",
   });
 });

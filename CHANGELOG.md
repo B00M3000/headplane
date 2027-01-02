@@ -18,6 +18,7 @@
 ## Changes
 
 - A new **Connectors** page lists subnet routers and exit nodes with their status, problems first, and groups machines that back each other up. Each connector has its own page with a diagram of its routes, its machines and route approval.
+- Click a machine's address, on the Machines page or a connector's page, to copy its short name, full domain or IP addresses. The names are left out when MagicDNS is off.
 - The Headplane agent starts against Headscale 0.30, which refused its startup check. Auth keys that never expire show as **Never** instead of expired.
 - Headplane supports Headscale 0.30. Adding an allowed user writes `oidc.allowed_emails`, where it used to write a key that stops 0.30 from starting, and machine versions and network details still show. On the machine page, a network detail that was never reported shows as **Unknown** instead of **No**. Headplane also waits and retries when Headscale rate limits it.
 - Changes made with an API key now need the key to be checked, so they're refused while Headscale can't be reached. Pages still load and signing out still works.
@@ -58,6 +59,14 @@
 
 ## Fixes
 
+- On a phone, the Machines, Users and Auth keys tables show each row as a card instead of scrolling sideways. A machine's **SSH** button, which used to need a mouse, now shows there too.
+- Turning off a route on the machine a connector's page was opened by keeps the page on that connector.
+- A machine that never connected shows **Never** as its last seen time on every page, instead of a date decades ago.
+- Open pages update when a machine's key expires. A connector could keep showing **Healthy** until something else changed.
+- An auth key created with **Never expires** shows **Never** instead of "in 999 years".
+- Signing in works again when a session cookie can't be read, or when a proxy in front of Headscale refuses the API key check. The sign-in page also keeps its message when it ends an old session.
+- With `oidc.disable_api_key_login`, signing out of a session that has already ended shows the signed-out page instead of starting single sign-on.
+- An error from Headscale during **Sync now** shows on the Agent page instead of replacing it.
 - API key sign-ins now have their key checked on every signed-in page and action.
 - Searching the machines list no longer lags or drops letters while typing. Every keystroke used to reload the list from Headscale, which was slowest on large tailnets, and added a step to the browser's history (closes [#692](https://github.com/tale/headplane/issues/692)).
 - The agent no longer crashes when Headscale sends it a machine without an address, such as one whose stored address is outside Headscale's current prefixes. It skips that machine and keeps syncing the rest (closes [#728](https://github.com/tale/headplane/issues/728)).

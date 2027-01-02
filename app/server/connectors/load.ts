@@ -18,10 +18,11 @@ import { buildConnectors, type Connector } from "./status";
 export interface ConnectorMachine {
   id: string;
   name: string;
-  address?: string;
+  ipAddresses: string[];
   online: boolean;
   expired: boolean;
-  lastSeen: string;
+  // Empty for a machine that never connected.
+  lastSeen: string | null;
   // Only known from the agent, or from Headscale 0.30 and newer.
   version?: string;
 }
@@ -57,7 +58,7 @@ export async function loadConnectors(request: Request, context: Readonly<RouterC
       {
         id: node.id,
         name: node.givenName,
-        address: node.ipAddresses.find((ip) => !ip.includes(":")) ?? node.ipAddresses[0],
+        ipAddresses: node.ipAddresses,
         online: node.online,
         expired: !isNoExpiry(node.expiry) && new Date(node.expiry!).getTime() < Date.now(),
         lastSeen: node.lastSeen,

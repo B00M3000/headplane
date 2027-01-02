@@ -13,7 +13,7 @@ import {
   jwtAuthContext,
   oidcContext,
 } from "~/server/context";
-import { isDataWithApiError } from "~/server/headscale/api/error-client";
+import { isDataWithApiError, isForbidden } from "~/server/headscale/api/error-client";
 import type { OidcError, OidcService } from "~/server/oidc/provider";
 import { useLiveData } from "~/utils/live-data";
 import log from "~/utils/log";
@@ -35,12 +35,16 @@ export async function loader({ request, context, url }: Route.LoaderArgs) {
     await auth.require(request);
     return redirect("/machines");
   } catch (error) {
-    // A refused key comes back as a redirect that also drops its cookie.
-    if (error instanceof Response && error.headers.has("Set-Cookie")) return error;
+    // A refused key comes back as a redirect that also drops its cookie. The
+    // query says what to show, and whether to start single sign-on.
+    if (error instanceof Response && error.headers.has("Set-Cookie")) {
+      error.headers.set("Location", `/login${url.search}`);
+      return error;
+    }
 
     // The session may be fine. The app says why its key couldn't be checked,
     // and offers signing out.
-    if (isDataWithApiError(error)) return redirect("/machines");
+    if (isDataWithApiError(error) && !isForbidden(error)) return redirect("/machines");
   }
 
   // The assertion was already verified and logged by auth.require; its

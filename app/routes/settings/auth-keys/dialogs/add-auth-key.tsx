@@ -12,6 +12,7 @@ import Select from "~/components/select";
 import { SwitchField } from "~/components/switch";
 import TokenList from "~/components/token-list";
 import type { User } from "~/types";
+import { NEVER_EXPIRES_DAYS } from "~/utils/node-info";
 import { getUserDisplayName, sortUsersByDisplayName } from "~/utils/user";
 
 interface AddAuthKeyProps {
@@ -164,12 +165,12 @@ function AuthKeyFields({ users, selfServiceOnly, currentUser }: AuthKeyFieldsPro
         onCheckedChange={setNeverExpires}
       />
       {neverExpires ? (
-        <input name="expiry" type="hidden" value={365_000} />
+        <input name="expiry" type="hidden" value={NEVER_EXPIRES_DAYS} />
       ) : (
         <NumberInput
           defaultValue={90}
           label="Expires after (days)"
-          max={365_000}
+          max={NEVER_EXPIRES_DAYS}
           min={1}
           name="expiry"
           required

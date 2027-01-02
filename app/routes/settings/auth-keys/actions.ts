@@ -5,6 +5,7 @@ import { ActionError, createAction } from "~/server/web/actions";
 import { ownsHeadscaleUser } from "~/server/web/headscale-identity";
 import { Capabilities } from "~/server/web/roles";
 import { list, ok } from "~/utils/form";
+import { NEVER_EXPIRES_DAYS } from "~/utils/node-info";
 
 const id = v.pipe(v.string(), v.minLength(1));
 const switchValue = v.pipe(
@@ -22,7 +23,7 @@ const expiryDays = v.pipe(
   v.regex(/^\d+$/, "Enter a whole number of days."),
   v.transform(Number),
   v.minValue(1, "Enter at least 1 day."),
-  v.maxValue(365_000, "Enter at most 365,000 days."),
+  v.maxValue(NEVER_EXPIRES_DAYS, "Enter at most 365,000 days."),
 );
 
 export const authKeysAction = createAction({

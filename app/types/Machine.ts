@@ -11,7 +11,8 @@ export interface Machine {
 
   // User can be null for tag-only nodes in Headscale 0.28+
   user?: User;
-  lastSeen: string;
+  // Empty for a machine that never connected.
+  lastSeen: string | null;
   expiry: string | null;
 
   preAuthKey?: Pick<PreAuthKey, "ephemeral">;

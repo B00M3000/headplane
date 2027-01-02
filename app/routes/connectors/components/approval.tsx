@@ -9,10 +9,18 @@ interface ApprovalProps {
   label: string;
   approved: boolean;
   disabled?: boolean;
+  onRevoke: () => void;
 }
 
 // Posts to the machine's own page, whose action checks `write_machines`.
-export default function Approval({ nodeId, route, label, approved, disabled }: ApprovalProps) {
+export default function Approval({
+  nodeId,
+  route,
+  label,
+  approved,
+  disabled,
+  onRevoke,
+}: ApprovalProps) {
   const fetcher = useFetcher<ActionResult>();
   const submitted = fetcher.formData?.get("enabled");
   // Each change replaces the machine's whole list of approved routes, so a
@@ -20,6 +28,8 @@ export default function Approval({ nodeId, route, label, approved, disabled }: A
   const isSaving = useFetchers().some((other) => other.formData?.get("node_id") === nodeId);
 
   function submit(enabled: boolean) {
+    if (!enabled) onRevoke();
+
     const form = new FormData();
     form.set("intent", "update_routes");
     form.set("node_id", nodeId);

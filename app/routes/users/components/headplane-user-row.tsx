@@ -56,10 +56,10 @@ export default function HeadplaneUserRow({
           </div>
         </div>
       </TableCell>
-      <TableCell className={cn(user.role === "member" && "text-muted")}>
+      <TableCell className={cn(user.role === "member" && "text-muted")} label="Role">
         {mapRoleToName(user.role)}
       </TableCell>
-      <TableCell className="text-muted whitespace-nowrap">
+      <TableCell className="text-muted whitespace-nowrap" label="Last login">
         {user.lastLoginAt ? (
           <span suppressHydrationWarning title={new Date(user.lastLoginAt).toLocaleString()}>
             {formatTimeDelta(new Date(user.lastLoginAt))}
@@ -68,7 +68,7 @@ export default function HeadplaneUserRow({
           "Never"
         )}
       </TableCell>
-      <TableCell className="whitespace-nowrap">
+      <TableCell className="whitespace-nowrap" label="Last seen">
         <MachinesSeen machines={user.machines} />
       </TableCell>
       <TableCell className="w-12 text-right align-middle">

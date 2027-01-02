@@ -1,4 +1,5 @@
 import log from "~/utils/log";
+import { isNoExpiry } from "~/utils/node-info";
 
 import type { HeadscaleClient } from "./api";
 import { isConnectionError } from "./api/error-client";
@@ -21,6 +22,11 @@ export interface ResourceDefinition<T> {
    * A callback to fire to get the latest data for this resource
    */
   readonly fetch: (client: HeadscaleClient) => Promise<T>;
+
+  /**
+   * Times at which pages show the same data differently, in milliseconds
+   */
+  turningPoints?(data: T): number[];
 }
 
 /**
@@ -39,6 +45,9 @@ export function defineResource<T>(
 export const nodesResource = defineResource("nodes", {
   pollInterval: 5_000,
   fetch: (api) => api.nodes.list(),
+  // An expired key changes a machine's status, but not what Headscale reports.
+  turningPoints: (nodes) =>
+    nodes.filter((node) => !isNoExpiry(node.expiry)).map((node) => Date.parse(node.expiry!)),
 });
 
 export const usersResource = defineResource("users", {
@@ -120,8 +129,11 @@ export function createLiveStore(resources: ResourceDefinition<unknown>[]): LiveS
     setReachable(true);
     const json = JSON.stringify(data);
     const previousJson = serializedCache.get(resource.key);
+    const now = Date.now();
+    const since = snapshots.get(resource.key)?.fetchedAt ?? now;
+    const hasTurned = resource.turningPoints?.(data).some((time) => time >= since && time < now);
 
-    if (previousJson === json) {
+    if (previousJson === json && !hasTurned) {
       log.debug("api", "Live store: %s unchanged", resource.key);
       return;
     }
@@ -132,7 +144,7 @@ export function createLiveStore(resources: ResourceDefinition<unknown>[]): LiveS
     const snapshot: Snapshot<unknown> = {
       data,
       version,
-      fetchedAt: Date.now(),
+      fetchedAt: now,
     };
 
     snapshots.set(resource.key, snapshot);
